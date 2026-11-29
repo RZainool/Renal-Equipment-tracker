@@ -1006,7 +1006,7 @@ const XL_BASE={
   'Equipment':['id','type','make','model','serial','engSerial','backSerial','status','location','skid','skidDate','hours','hasEngine','engInt','lastEngHrs','lastService','svcMonths','backendType','backendMonths','lastBackend','rate','customer','project','dateOut','dueBack','rentLoc','duration','durUnit','shift','operator','fuel','fuelQty','repairNote','notes','prevStatus','sale.buyer','sale.date','sale.price','sale.ref','sale.notes','sale.with'],
   'Skids':['id','size','sling','location','notes','retired','use','useDate'],
   'Tickets':['id','equip','type','level','component','opened','closed','status','hours','desc','tech','nextDate','nextHours','jcBy','dept','estTime','actTime','extraWhy','manHrs','supBy','partsCost','labourCost','ready','workLog','timeLog','recs','backAction','backNew','backOld','backDate','checks.fn','checks.load','checks.fluids','checks.safety','checks.docs','backDate'],
-  'Downtime':['id','equip','customer','project','start','end','reason','party','billable','hoursAt','frNo','reportedBy','note','failureReason','failureParts','corrective','techAssigned','recommendation','releasedBy','outcome','statusAfter'],
+  'Downtime':['id','equip','customer','project','start','end','reason','party','billable','hoursAt','frNo','reportedBy','loc','note','failureReason','failureParts','corrective','techAssigned','recommendation','releasedBy','outcome','statusAfter'],
   'Material Reqs':['id','no','date','due','priority','status','closedDate','division','link','equip','projCode','ticket','newJob','project','cost','purpose','dest','job','remarks','by','sup','purch','auth','authDate','comments'],
   'Personnel':['id','name','role','empId','phone','email','emgName','emgPhone'],
   'FO Certs':['id','equipId','equipType','make','model','serial','type','label','issued','validity','vunit','expires','insp'],
@@ -1389,8 +1389,8 @@ async function xlRead(file,T,live){
   return data}
 function exportDown(){
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const rows=[['Shutdown','Unit','Client','Project code','Shutdown date','Restarted on','Days','Reason','Responsible','Failure report no.','Run hrs at shutdown','Reported by','Note','Reason for failure','Parts that failed','Corrective measures','Technician assigned','Recommendation'],
-   ...S.downtime.map(x=>[x.id,x.equip,x.customer,x.project,x.start,x.end,Math.max(0,daysBetween(x.start,x.end||today())),x.reason,x.party,x.frNo,x.hoursAt,x.reportedBy,x.note,x.failureReason,x.failureParts,x.corrective,x.techAssigned,x.recommendation])];
+  const rows=[['Shutdown','Unit','Client','Project code','Shutdown date','Restarted on','Days','Reason','Responsible','Failure report no.','Run hrs at shutdown','Reported by','Location of failure','Note','Reason for failure','Parts that failed','Corrective measures','Technician assigned','Recommendation'],
+   ...S.downtime.map(x=>[x.id,x.equip,x.customer,x.project,x.start,x.end,Math.max(0,daysBetween(x.start,x.end||today())),x.reason,x.party,x.frNo,x.hoursAt,x.reportedBy,frLoc(x),x.note,x.failureReason,x.failureParts,x.corrective,x.techAssigned,x.recommendation])];
   dl('shutdown-log-'+today()+'.csv',rows.map(r=>r.map(q).join(',')).join('\n'),'text/csv');
 }
 function exportCSV(){
@@ -1745,7 +1745,7 @@ function frData(x){
   const e=eq(x.equip)||{id:x.equip},s=v=>v==null?'':String(v),done=!!x.end,recs=Array.isArray(x.recommendations)?x.recommendations:recsFromText(x.recommendation),dm=frDemob(x);
   const whys=(Array.isArray(x.whys)&&x.whys.length?x.whys:recsFromText(x.failureReason)).map(s).filter(Boolean);
   return {no:s(x.frNo),done,recs,whys,steps:[],photos:x.photos||[],sections:[
-    {h:'Equipment and project',rows:[['Equipment ID',s(e.id)],['Equipment type',s(e.type)],['Make / model',[e.make,e.model].filter(Boolean).join(' ')],['Serial #',s(e.serial)],...(e.engSerial?[['Engine serial #',s(e.engSerial)]]:[]),...(e.backSerial?[[(btypeOf(e)||'Backend')+' serial #',s(e.backSerial)]]:[]),['Client',s(x.customer)],['Project code',s(x.project)],['Date of shutdown',fd(x.start)],['Current run hours',s(x.hoursAt)],['Failure reported by',s(x.reportedBy)],['Shutdown Alarm',s(x.note)]]},
+    {h:'Equipment and project',rows:[['Equipment ID',s(e.id)],['Equipment type',s(e.type)],['Make / model',[e.make,e.model].filter(Boolean).join(' ')],['Serial #',s(e.serial)],...(e.engSerial?[['Engine serial #',s(e.engSerial)]]:[]),...(e.backSerial?[[(btypeOf(e)||'Backend')+' serial #',s(e.backSerial)]]:[]),['Client',s(x.customer)],['Project code',s(x.project)],['Location of failure',frLoc(x)],['Date of shutdown',fd(x.start)],['Current run hours',s(x.hoursAt)],['Failure reported by',s(x.reportedBy)],['Shutdown Alarm',s(x.note)]]},
     {h:'Repairs based on Shutdown alarm',rows:[['Technician assigned to repair',s(x.techAssigned)],...[0,1,2,3,4].map(k=>[(k+1)+'. Why it failed',whys[k]||'',k+1])]}],
     after:{h:'Decision and demobilisation',rows:[['Decision after the repair',x.outcome==='yard'?'Demobilize back to Laing Workshop':x.outcome==='restart'?'Restart on site':(x.releasedBy==='demob'?'Demobilised':(done?'Restart on site':''))],['Equipment status after the decision',s(x.statusAfter)||(x.outcome==='restart'||(!x.outcome&&done&&x.releasedBy!=='demob')?'On rental':'')],['Demobilised from project',dm.date?fd(dm.date):(dm.still?'Not demobilised. The unit is still on site.':'')]]}};
 }
@@ -1867,9 +1867,10 @@ function viewFr(){
   </tbody></table></div>`;
   const ee=eq(x.equip),canClose=!d.done&&ee&&ee.status==='On rental';
   const sd=d.sections[0],ein=(id,type,v,extra)=>`<input id="${id}" name="${id}" type="${type}" value="${esc(v==null?'':v)}" ${extra||''}>`;
-  const shutSec=`<h3 class="hs">${esc(sd.h)}</h3><div class="tw"><table class="frt"><tbody>${sd.rows.slice(0,-4).map(([k,v])=>`<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}
+  const shutSec=`<h3 class="hs">${esc(sd.h)}</h3><div class="tw"><table class="frt"><tbody>${sd.rows.slice(0,-5).map(([k,v])=>`<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}
     <tr><th scope="row"><label for="sdStart">Date of shutdown</label></th><td>${ein('sdStart','date',x.start,'max="'+today()+'" required')}</td></tr>
     <tr><th scope="row"><label for="sdHrs">Current run hours</label></th><td>${ein('sdHrs','number',x.hoursAt,'min="0" step="any" inputmode="decimal"')}</td></tr>
+    <tr><th scope="row"><label for="sdLoc">Location of failure</label></th><td>${ein('sdLoc','text',frLoc(x),'maxlength="120" autocomplete="off"')}</td></tr>
     <tr><th scope="row"><label for="sdBy">Failure reported by</label></th><td>${ein('sdBy','text',x.reportedBy,'maxlength="120" autocomplete="off"')}</td></tr>
     <tr><th scope="row"><label for="sdNote">Shutdown Alarm</label></th><td><textarea id="sdNote" name="sdNote" rows="2" maxlength="400">${esc(x.note||'')}</textarea></td></tr></tbody></table></div>`;
   const closeSec=canClose?`<h3 class="hs">Close the failure report</h3><div class="hint" style="margin:6px 0">Leave this section blank to keep the report open and keep working on it. When the unit is repaired, choose what happens to it and press <b>Close report &amp; release unit</b>.</div><div class="tw"><table class="frt"><tbody>
@@ -2064,6 +2065,7 @@ function viewDown(){
     ${fld('hoursAt','1 · Current run hours','number',x.hoursAt,'required min="0" step="any" inputmode="decimal"')}
     ${area('note','2 · Shutdown Alarm',x.note,'required maxlength="400"')}
     ${fld('reportedBy','3 · Failure reported by','text',x.reportedBy,'required autocomplete="off"')}
+    ${fld('failLoc','4 · Location where the failure occurred','text',x.loc||String(e.rentLoc||e.location||'').trim(),'required autocomplete="off"')}
     ${r?'':seqField('FR','frno')}
     ${x.frNo?`<div class="actions"><span class="chip info">Failure report ${esc(x.frNo)}</span><button class="btn sm" type="button" data-act="frview" data-id="${esc(x.id)}">View</button><button class="btn sm" type="button" data-act="frdoc" data-id="${esc(x.id)}">Word</button><button class="btn sm" type="button" data-act="frpdf" data-id="${esc(x.id)}">PDF</button>${x.end?'':`<button class="btn sm pri" type="button" data-act="restart" data-id="${esc(x.id)}">Restart on site</button>`}</div>`:''}
     <div class="actions"><button class="btn pri" type="submit">Save</button><button class="btn ghost" type="button" data-act="open" data-id="${esc(e.id)}">Cancel</button>
@@ -2263,10 +2265,11 @@ function viewSales(){
   } else if(tab==='frs'){
     const all=S.downtime.filter(x=>x.frNo).sort((a,b)=>String(b.frNo).localeCompare(String(a.frNo),undefined,{numeric:true}));
     const projs=[...new Set(all.map(x=>x.project||'').filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})),types=[...new Set(all.map(x=>(eq(x.equip)||{}).type||'Other'))].sort();
-    const l=all.filter(x=>(!F.frP||x.project===F.frP)&&(!F.frS||(F.frS==='Open'?!x.end:!!x.end))&&(!F.frT||((eq(x.equip)||{}).type||'Other')===F.frT));
+    const frLocs=[...new Set(all.filter(x=>!F.frP||x.project===F.frP).map(frLoc).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));if(F.frL&&!frLocs.some(v=>v.toLowerCase()===F.frL.toLowerCase()))F.frL='';
+    const l=all.filter(x=>(!F.frP||x.project===F.frP)&&(!F.frS||(F.frS==='Open'?!x.end:!!x.end))&&(!F.frT||((eq(x.equip)||{}).type||'Other')===F.frT)&&(!F.frL||frLoc(x).toLowerCase()===F.frL.toLowerCase()));
     frsCount=[all.length,all.filter(x=>!x.end).length,all.filter(x=>x.end).length];
-    body=`<div class="filters">${fSel('frP','All projects',projs,F.frP||'')}${fSel('frT','All equipment types',types,F.frT||'')}${fSel('frS','All statuses',['Open','Complete'],F.frS||'')}</div>
-    <div class="tablewrap"><table class="eqtable"><thead><tr><th>Report no.</th><th>Project code</th><th>Client</th><th>Equipment</th><th>Shutdown date</th><th>Restarted on</th><th>Demobilised on</th><th>Days</th><th>Technician</th><th>Cause</th><th>Status</th><th></th></tr></thead><tbody>${l.length?l.map(x=>{const d=Math.max(0,daysBetween(x.start,x.end||today()));return `<tr><td><span class="code">${esc(x.frNo)}</span></td><td>${esc(x.project||'—')}</td><td>${esc(x.customer||'—')}</td><td>${esc(x.equip)}</td><td>${x.start?fd(x.start):'—'}</td><td>${x.end&&x.releasedBy!=='demob'&&x.outcome!=='yard'?fd(x.end):'—'}</td><td>${x.end&&(x.releasedBy==='demob'||x.outcome==='yard')?fd(x.end):'—'}</td><td class="ctr">${d}</td><td>${esc(x.techAssigned||'—')}</td><td>${esc(x.failureReason||'—')}</td><td><span class="chip ${x.end?'ok':'warn'}">${x.end?'Complete':'Open'}</span></td><td style="white-space:nowrap"><button class="btn sm" data-act="frview" data-id="${esc(x.id)}" data-from="frs">View</button> <button class="btn sm" data-act="frdoc" data-id="${esc(x.id)}">Word</button> <button class="btn sm" data-act="frpdf" data-id="${esc(x.id)}">PDF</button></td></tr>`}).join(''):'<tr><td colspan="12" class="empty">'+(all.length?'No failure reports match these filters.':'No failure reports yet. One is created each time a unit is shut down on site.')+'</td></tr>'}</tbody></table></div>`;
+    body=`<div class="filters">${fSel('frP','All projects',projs,F.frP||'')}${fSel('frT','All equipment types',types,F.frT||'')}${fSel('frL','All locations',frLocs,F.frL||'')}${fSel('frS','All statuses',['Open','Complete'],F.frS||'')}</div>
+    <div class="tablewrap"><table class="eqtable"><thead><tr><th>Report no.</th><th>Project code</th><th>Client</th><th>Equipment</th><th>Location</th><th>Shutdown date</th><th>Restarted on</th><th>Demobilised on</th><th>Days</th><th>Technician</th><th>Cause</th><th>Status</th><th></th></tr></thead><tbody>${l.length?l.map(x=>{const d=Math.max(0,daysBetween(x.start,x.end||today()));return `<tr><td><span class="code">${esc(x.frNo)}</span></td><td>${esc(x.project||'—')}</td><td>${esc(x.customer||'—')}</td><td>${esc(x.equip)}</td><td>${esc(frLoc(x)||'—')}</td><td>${x.start?fd(x.start):'—'}</td><td>${x.end&&x.releasedBy!=='demob'&&x.outcome!=='yard'?fd(x.end):'—'}</td><td>${x.end&&(x.releasedBy==='demob'||x.outcome==='yard')?fd(x.end):'—'}</td><td class="ctr">${d}</td><td>${esc(x.techAssigned||'—')}</td><td>${esc(x.failureReason||'—')}</td><td><span class="chip ${x.end?'ok':'warn'}">${x.end?'Complete':'Open'}</span></td><td style="white-space:nowrap"><button class="btn sm" data-act="frview" data-id="${esc(x.id)}" data-from="frs">View</button> <button class="btn sm" data-act="frdoc" data-id="${esc(x.id)}">Word</button> <button class="btn sm" data-act="frpdf" data-id="${esc(x.id)}">PDF</button></td></tr>`}).join(''):'<tr><td colspan="13" class="empty">'+(all.length?'No failure reports match these filters.':'No failure reports yet. One is created each time a unit is shut down on site.')+'</td></tr>'}</tbody></table></div>`;
   } else if(tab==='sold'){
     const units=S.equipment.filter(isSold),ids=new Set(units.map(e=>e.id)),q=(F.soQ||'').toLowerCase();
     /* units sold together (a unit and its CCU / skid) are kept as one line: the unit that was sold is the head, the others point to it through sale.with */
@@ -2298,15 +2301,15 @@ function viewSales(){
     let log='';
     if(sel){
       const k=sel.toLowerCase();
-      const ev=(PLR={},projLogEvents(sel));
+      const evAll=(PLR={},projLogEvents(sel)),ev=evAll.filter(x=>plMatch(x,F.plT,F.plL)),plTs=[...new Set(evAll.map(x=>x.ty).filter(Boolean))].sort(),plLs=[...new Set(evAll.map(x=>String(x.loc||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})),plFil=F.plT||F.plL;
       const units=S.equipment.filter(e=>e.status==='On rental'&&(e.project||'').toLowerCase()===k);
-      log=`<div class="hint"><b>${esc(sel)}</b> · ${units.length} unit${units.length===1?'':'s'} on rental now · ${mrsForProj(sel).length} material requisition${mrsForProj(sel).length===1?'':'s'} · ${ev.length} log entr${ev.length===1?'y':'ies'}</div>${F.ple===sel?'<div class="hint"><b>Editing the project history.</b> Change the date, location or entry text of any row (material requisition rows are edited in their own record), use <b>+ Add row</b> to add an entry, <b>Remove</b> to take a row out, then press <b>Save changes</b> (added rows are saved then). Changed rows are marked <i>edited</i>; <b>Reset</b> puts the original back.</div>':''}
-      <div class="tablewrap"><table class="eqtable"><thead><tr><th>Date</th><th>Type</th><th>Location</th><th>Reference</th><th>Entry</th><th>PDF</th></tr></thead><tbody>${ev.length?ev.map(x=>{const ed=F.ple===sel&&(x.eid||x.ek);if(ed)PLR[x.eid||x.ek]=x;const ei='font-size:14px;padding:6px 8px;border:2px solid var(--accent);border-radius:4px;background:var(--surface);color:var(--ink);width:100%;box-sizing:border-box';return `<tr${ed?` data-ple="${esc(x.eid||x.ek)}"`:''}><td>${ed?`<input type="date" class="pleD" value="${esc(x.d||'')}" style="${ei};min-width:140px">`:(x.d?fd(x.d):'—')}</td><td>${x.kind}${x.edited?' <span class="chip warn">edited</span>':''}</td><td>${ed?`<input class="pleL" value="${esc(x.loc||'')}" style="${ei};min-width:120px">`:(x.loc?esc(x.loc):'—')}</td><td><span class="code">${esc(x.ref)}</span></td><td>${ed?`<textarea class="pleT" rows="3" style="${ei};min-width:260px">${esc(x.t)}</textarea>`:esc(x.t)}</td><td>${x.mr&&x.mr.pdf?`<button class="btn sm" data-act="mrpdf" data-id="${esc(x.mr.id)}">View</button> <button class="btn sm" data-act="mrpdfdl" data-id="${esc(x.mr.id)}">Download</button>`:''}${plEvFiles(x)}${x.eid?` <button class="btn sm danger" data-act="plevdel" data-id="${esc(sel)}" data-eid="${esc(x.eid)}">Remove</button>`:''}${ed&&x.ek?` <button class="btn sm danger" data-act="plehide" data-id="${esc(sel)}" data-ek="${esc(x.ek)}">Remove</button>`:''}${ed&&x.edited?` <button class="btn sm" data-act="plereset" data-id="${esc(sel)}" data-ek="${esc(x.ek)}">Reset</button>`:''}</td></tr>`}).join(''):'<tr><td colspan="6" class="empty">Nothing logged for this project yet.</td></tr>'}</tbody></table></div>${F.ple===sel?`<div class="actions" style="margin:8px 0 16px"><button class="btn" data-act="plenew" data-id="${esc(sel)}">+ Add row</button>${Object.values((projRec(sel)||{}).logEdits||{}).some(v=>v&&v.hidden)?`<button class="btn" data-act="plerestore" data-id="${esc(sel)}">Restore removed rows</button>`:''}<button class="btn pri" data-act="plesave" data-id="${esc(sel)}">Save changes</button><button class="btn" data-act="pledit" data-id="${esc(sel)}">Cancel</button></div>`:''}`+plAddPanel(sel)+plFilesPanel(sel)+frPanel(sel,'plog')+mrPanel(mrsProject(sel),'Material requisitions for project '+sel+' (PDF copies)');
+      log=`<div class="hint"><b>${esc(sel)}</b> · ${units.length} unit${units.length===1?'':'s'} on rental now · ${mrsForProj(sel).length} material requisition${mrsForProj(sel).length===1?'':'s'} · ${plFil?ev.length+' of '+evAll.length:ev.length} log entr${(plFil?evAll.length:ev.length)===1?'y':'ies'}</div><div class="filters">${fSel('plT','All equipment types',plTs,F.plT||'')}${fSel('plL','All locations',plLs,F.plL||'')}${plFil?'<button class="btn sm" type="button" data-act="plclr">Clear filters</button>':''}</div>${F.ple===sel?'<div class="hint"><b>Editing the project history.</b> Change the date, location or entry text of any row (material requisition rows are edited in their own record), use <b>+ Add row</b> to add an entry, <b>Remove</b> to take a row out, then press <b>Save changes</b> (added rows are saved then). Changed rows are marked <i>edited</i>; <b>Reset</b> puts the original back.</div>':''}
+      <div class="tablewrap"><table class="eqtable"><thead><tr><th>Date</th><th>Type</th><th>Location</th><th>Reference</th><th>Entry</th><th>PDF</th></tr></thead><tbody>${ev.length?ev.map(x=>{const ed=F.ple===sel&&(x.eid||x.ek);if(ed)PLR[x.eid||x.ek]=x;const ei='font-size:14px;padding:6px 8px;border:2px solid var(--accent);border-radius:4px;background:var(--surface);color:var(--ink);width:100%;box-sizing:border-box';return `<tr${ed?` data-ple="${esc(x.eid||x.ek)}"`:''}><td>${ed?`<input type="date" class="pleD" value="${esc(x.d||'')}" style="${ei};min-width:140px">`:(x.d?fd(x.d):'—')}</td><td>${x.kind}${x.edited?' <span class="chip warn">edited</span>':''}</td><td>${ed?`<input class="pleL" value="${esc(x.loc||'')}" style="${ei};min-width:120px">`:(x.loc?esc(x.loc):'—')}</td><td><span class="code">${esc(x.ref)}</span></td><td>${ed?`<textarea class="pleT" rows="3" style="${ei};min-width:260px">${esc(x.t)}</textarea>`:esc(x.t)}</td><td>${x.mr&&x.mr.pdf?`<button class="btn sm" data-act="mrpdf" data-id="${esc(x.mr.id)}">View</button> <button class="btn sm" data-act="mrpdfdl" data-id="${esc(x.mr.id)}">Download</button>`:''}${plEvFiles(x)}${x.eid?` <button class="btn sm danger" data-act="plevdel" data-id="${esc(sel)}" data-eid="${esc(x.eid)}">Remove</button>`:''}${ed&&x.ek?` <button class="btn sm danger" data-act="plehide" data-id="${esc(sel)}" data-ek="${esc(x.ek)}">Remove</button>`:''}${ed&&x.edited?` <button class="btn sm" data-act="plereset" data-id="${esc(sel)}" data-ek="${esc(x.ek)}">Reset</button>`:''}</td></tr>`}).join(''):'<tr><td colspan="6" class="empty">'+(plFil&&evAll.length?'No log entries match these filters.':'Nothing logged for this project yet.')+'</td></tr>'}</tbody></table></div>${F.ple===sel?`<div class="actions" style="margin:8px 0 16px"><button class="btn" data-act="plenew" data-id="${esc(sel)}">+ Add row</button>${Object.values((projRec(sel)||{}).logEdits||{}).some(v=>v&&v.hidden)?`<button class="btn" data-act="plerestore" data-id="${esc(sel)}">Restore removed rows</button>`:''}<button class="btn pri" data-act="plesave" data-id="${esc(sel)}">Save changes</button><button class="btn" data-act="pledit" data-id="${esc(sel)}">Cancel</button></div>`:''}`+plAddPanel(sel)+plFilesPanel(sel)+frPanel(sel,'plog')+mrPanel(mrsProject(sel),'Material requisitions for project '+sel+' (PDF copies)');
     }
     const closed=sel&&projClosed(sel);
-    const pst=F.pst==='open'||F.pst==='closed'?F.pst:'';const fcodes=codes.filter(c=>!pst||(pst==='closed')===!!projClosed(c));
+    const pst=F.pst==='open'||F.pst==='closed'?F.pst:'';const fcodes=codes.filter(c=>(!pst||(pst==='closed')===!!projClosed(c))&&(!(F.plT||F.plL)||projLogEvents(c).some(x=>plMatch(x,F.plT,F.plL))));
     const sumRows=fcodes.map(c=>{const r=projRec(c)||{},u=unitsOn(c)[0]||{},cl=r.customer||u.customer||'',dO=r.dateOut||u.dateOut||'',dB=r.dueBack||u.dueBack||'';return `<tr class="eqrow" tabindex="0" data-act="plopen" data-id="${esc(c)}"><td>${esc(cl||'—')}</td><td><span class="code">${esc(c)}</span></td><td>${dO?fd(dO):'—'}</td><td>${dB?fd(dB):'—'}</td><td>${projClosed(c)?'<span class="chip off">Closed</span>':'<span class="chip ok">Open</span>'}</td></tr>`}).join('');
-    body=`<div class="actions" style="align-items:flex-end"><label class="f"><span>Project code</span><select id="plSel" aria-label="Choose a project code"><option value="">${fcodes.length?'All projects…':'No project codes'}</option>${fcodes.map(c=>`<option value="${esc(c)}" ${c===sel?'selected':''}>${esc(projOpt(c))}${projClosed(c)?' (closed)':''}</option>`).join('')}</select></label><label class="f"><span>Project status</span><select id="plSt" aria-label="Open or closed projects"><option value="" ${!pst?'selected':''}>Open &amp; closed</option><option value="open" ${pst==='open'?'selected':''}>Open projects</option><option value="closed" ${pst==='closed'?'selected':''}>Closed projects</option></select></label></div>
+    body=`<div class="actions" style="align-items:flex-end"><label class="f"><span>Project code</span><select id="plSel" aria-label="Choose a project code"><option value="">${fcodes.length?'All projects…':'No project codes'}</option>${fcodes.map(c=>`<option value="${esc(c)}" ${c===sel?'selected':''}>${esc(projOpt(c))}${projClosed(c)?' (closed)':''}</option>`).join('')}</select></label><label class="f"><span>Project status</span><select id="plSt" aria-label="Open or closed projects"><option value="" ${!pst?'selected':''}>Open &amp; closed</option><option value="open" ${pst==='open'?'selected':''}>Open projects</option><option value="closed" ${pst==='closed'?'selected':''}>Closed projects</option></select></label>${sel?'':fSel('plT','All equipment types',[...new Set(S.equipment.map(e=>e.type||'Other'))].sort(),F.plT||'')+fSel('plL','All locations',[...new Set(S.equipment.map(e=>String(e.rentLoc||e.location||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})),F.plL||'')}${!sel&&(F.plT||F.plL)?'<button class="btn sm" type="button" data-act="plclr">Clear filters</button>':''}</div>
     ${sel?`<div class="actions"><button class="btn uni" data-act="pledit" data-id="${esc(sel)}">${F.ple===sel?'Done editing':'Edit project'}</button>${closed?`<button class="btn uni" data-act="projopen" data-id="${esc(sel)}">Reopen project</button>`:`<button class="btn uni" data-act="projclose" data-id="${esc(sel)}">Close project</button>`}<button class="btn uni" data-act="plpdf" data-id="${esc(sel)}">Print log (PDF)</button><button class="btn uni" data-act="projdel" data-id="${esc(sel)}">${confirmDel&&F.pd==='proj'?'Click again to delete this project':'Delete project'}</button><span class="hint" style="align-self:center">A project stays open until you close it, even with no equipment on it.</span></div>${!closed&&F.pcl===sel?plClosePanel(sel):''}${log}`:`<div class="tablewrap"><table class="eqtable"><thead><tr><th>Client</th><th>Project code</th><th>Date out</th><th>Date back</th><th>Status</th></tr></thead><tbody>${sumRows||'<tr><td colspan="5" class="empty">No projects yet.</td></tr>'}</tbody></table></div>`}`;
   } else if(tab==='projedit'){
     const p=findProj(view.key);
@@ -2377,6 +2380,7 @@ const shutFields=(e,st)=>`<div id="g-shut" ${st==='Shutdown on site'?'':'hidden'
     ${area('fail','3 · Shutdown Alarm','','maxlength="400" placeholder="What failed or what was observed"')}
     ${seqField('FR','frno')}
     ${fld('rptby','4 · Failure reported by','text','','autocomplete="off" placeholder="Name of the person who reported it"')}
+    ${fld('failLoc','5 · Location where the failure occurred','text',String(e.rentLoc||e.location||'').trim(),'autocomplete="off" placeholder="Site / area where the unit failed"')}
   </div>`;
 const demobFields=(e,st)=>`<div id="g-demob" ${st==='Demobilise'?'':'hidden'} class="stack">
     <div class="hint"><b>Demobilise.</b> Takes the unit off the project and back to the yard. This is recorded in the equipment history and the project log.</div>
@@ -3438,6 +3442,9 @@ const plDelivery=(e,h,cur)=>{const t=h.t||'',v=/(\d+\s+(?:day|week|month|year)s?
   return ['Delivery · '+grpName(e),'Delivery date: '+fd(h.d),val?'Validity period: '+val:'','Due back: '+(due||'—')].filter(Boolean).join(' · ')};
 function projDates(sel){const r=projRec(sel)||{},us=unitsOn(sel),ds=us.map(u=>u.dateOut).filter(Boolean).sort(),de=us.map(u=>u.dueBack).filter(Boolean).sort();
   return {start:r.dateOut||ds[0]||'',end:r.dueBack||de[de.length-1]||'',val:durText(r)||'',cl:projClient(sel)}}
+/* Project log / failure report search: equipment type + location */
+const plMatch=(x,T,L)=>(!T||x.ty===T)&&(!L||String(x.loc||'').trim().toLowerCase()===L.toLowerCase());
+const frLoc=x=>{if(x.loc)return String(x.loc).trim();const e=eq(x.equip)||{};return String(e.rentLoc||e.location||'').trim()};
 function projLogEvents(sel){
       const k=sel.toLowerCase(),ev=[];
       const OUT=/^(Returned from rental|Demobilised|Sold to|Retired|Scrapped|Available|Level \d service|To be assessed|New\b)/;
@@ -3451,13 +3458,14 @@ function projLogEvents(sel){
             else if(/^Shutdown on site/.test(t)){kind='Shutdown';txt='Shutdown of site · '+uid+' · '+fd(h.d)+t.slice('Shutdown on site'.length);sdD.add(h.d)}
             else if(/^Restart/.test(t)){kind='Restart';txt='Restart · '+uid+' · '+fd(h.d)+' · '+t;rsD.add(h.d)}
             else if(/^(Demobilised|Returned from rental)/.test(t)){kind='Demobilise';txt='Demobilised · '+uid+' · '+fd(h.d)}
-            ev.push({d:h.d||'',t:txt,ref:uid,loc:ul,grp:1,kind});
+            let lc=ul;if(kind==='Shutdown'){const dr=S.downtime.find(z=>z.equip===e.id&&z.start===h.d&&z.loc);if(dr)lc=dr.loc}else if(kind==='Restart'){const dr=S.downtime.find(z=>z.equip===e.id&&z.end===h.d&&z.loc);if(dr)lc=dr.loc}
+            ev.push({d:h.d||'',t:txt,ref:uid,loc:lc,ty:e.type||'Other',grp:1,kind});
             if(OUT.test(t)&&!/^On rental/.test(t)){inP=false;to=h.d||'9999'}}});
         if(from){const inRange=d=>d&&d>=from&&(!to||d<=to||inP);
-          S.tickets.filter(x=>x.equip===e.id&&inRange(x.opened)).forEach(x=>ev.push({d:x.opened,t:'Job card '+x.id+' · '+(x.type||'')+(x.level?' · '+x.level:'')+' · '+(x.desc||'')+' ('+(x.status||'')+')',ref:uid,loc:ul,grp:1,kind:'Maintenance'}));
+          S.tickets.filter(x=>x.equip===e.id&&inRange(x.opened)).forEach(x=>ev.push({d:x.opened,t:'Job card '+x.id+' · '+(x.type||'')+(x.level?' · '+x.level:'')+' · '+(x.desc||'')+' ('+(x.status||'')+')',ref:uid,loc:ul,ty:e.type||'Other',grp:1,kind:'Maintenance'}));
           S.downtime.filter(x=>x.equip===e.id&&inRange(x.start)).forEach(x=>{
-            if(!sdD.has(x.start))ev.push({d:x.start,t:'Shutdown of site · '+uid+' · '+fd(x.start)+(x.reason?' — '+x.reason:'')+(x.end?'':' · still shut down'),ref:uid,loc:ul,grp:1,kind:'Shutdown'});
-            if(x.end&&!rsD.has(x.end))ev.push({d:x.end,t:'Restart · '+uid+' · '+fd(x.end)+' · restarted after the shutdown of '+fd(x.start),ref:uid,loc:ul,grp:1,kind:'Restart'})})}});
+            if(!sdD.has(x.start))ev.push({d:x.start,t:'Shutdown of site · '+uid+' · '+fd(x.start)+(x.reason?' — '+x.reason:'')+(x.end?'':' · still shut down'),ref:uid,loc:x.loc||ul,ty:e.type||'Other',grp:1,kind:'Shutdown'});
+            if(x.end&&!rsD.has(x.end))ev.push({d:x.end,t:'Restart · '+uid+' · '+fd(x.end)+' · restarted after the shutdown of '+fd(x.start),ref:uid,loc:x.loc||ul,ty:e.type||'Other',grp:1,kind:'Restart'})})}});
       {const pd=projDates(sel);
         if(pd.start)ev.push({d:pd.start,t:'Project '+sel+' · Start date: '+fd(pd.start)+' · End date: '+(pd.end?fd(pd.end):'—')+(pd.val?' · Validity period: '+pd.val:'')+(pd.cl?' · Client: '+pd.cl:''),ref:sel,kind:'Project'});
         else if(pd.end)ev.push({d:pd.end,t:'Project '+sel+' · End date: '+fd(pd.end)+(pd.val?' · Validity period: '+pd.val:''),ref:sel,kind:'Project'})}
@@ -3678,6 +3686,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='laingpdf'){await viewLaingPdf(id)}
   else if(a==='plfrem'){await plRemoveFile(id,b.dataset.key)}
   else if(a==='pladd'){await plAddEntry(id)}
+  else if(a==='plclr'){F.plT='';F.plL='';render()}
   else if(a==='pledit'){F.ple=F.ple===id?'':id;render()}
   else if(a==='plesave'){await plEditSave(id)}
   else if(a==='plenew'){plNewRow()}
@@ -3974,7 +3983,7 @@ async function submit(f){
     const keep=(r.photos||[]).filter(p=>!rm.has(p.key)),inp=f.querySelector('input[name="ephotos"]'),files=[...(inp&&inp.files?[...inp.files]:[]),...wc.files];
     if(files.length)toast('Saving '+files.length+' picture'+(files.length===1?'':'s')+'…');
     let photos;try{photos=await frStorePhotos(r.id,files,keep)}catch(x){rel();return toast(x.message||'Could not store the pictures.')}
-    const shut={};if(f.elements.sdStart){shut.start=val(f,'sdStart')||r.start;shut.hoursAt=val(f,'sdHrs');shut.reportedBy=val(f,'sdBy');shut.note=val(f,'sdNote')}
+    const shut={};if(f.elements.sdStart){shut.start=val(f,'sdStart')||r.start;shut.hoursAt=val(f,'sdHrs');shut.reportedBy=val(f,'sdBy');shut.loc=val(f,'sdLoc');shut.note=val(f,'sdNote')}
     if(shut.start&&shut.start>today()){rel();frClose=false;return toast('The shutdown date cannot be in the future.')}
     if(shut.start&&r.end&&shut.start>r.end){rel();frClose=false;return toast('The shutdown date is after the restart date ('+fd(r.end)+').')}
     const ok=await put('downtime',r.id,{...rowData(r),...shut,failureReason:recsJoin(whys),whys,techAssigned:val(f,'tech'),recommendations:recs,recommendation:recsJoin(recs),photos});
@@ -4142,12 +4151,13 @@ async function submit(f){
       if(prev!==''&&prev!=null&&!isNaN(Number(prev))&&Number(hrs)<Number(prev)) return toast('Run hours cannot be lower than the last recorded '+prev+' hrs. Check the meter reading.');
       if(!fail) return toast('Enter a brief description of the failure.');
       if(!rpt) return toast('Enter who reported the failure.');
+      const fLoc=val(f,'failLoc');if(!fLoc) return toast('Enter the location where the failure occurred.');
       const sd=val(f,'shutDate')||today();
       if(sd>today()) return toast('The shutdown date cannot be in the future.');
       if(e.dateOut&&sd<e.dateOut) return toast('The shutdown date is before the rental start date ('+fd(e.dateOut)+').');
       const note=val(f,'note');
       const fp=seqPick('FR',val(f,'frno'));if(fp.err)return toast(fp.err);
-      if(await put('downtime',nextDid(),{equip:e.id,customer:e.customer||'',project:e.project||'',start:sd,end:'',reason:'Equipment fault',party:'',billable:'',hoursAt:hrs,reportedBy:rpt,note:fail,frNo:fp.id||nextFr()})){
+      if(await put('downtime',nextDid(),{equip:e.id,customer:e.customer||'',project:e.project||'',start:sd,end:'',reason:'Equipment fault',party:'',billable:'',hoursAt:hrs,reportedBy:rpt,loc:fLoc,note:fail,frNo:fp.id||nextFr()})){
         await put('equipment',e.id,{...rowData(e),hours:hrs,history:hist(e,'Shutdown on site — '+fail+' (reported by '+rpt+' · '+hrs+' run hrs)'+(note?' — '+note:''),sd)});await grpNote(e,'Shutdown on site — '+fail+' (reported by '+rpt+' · '+hrs+' run hrs)'+(note?' — '+note:''),sd);toast('Shutdown on site logged');go('open',{id:e.id})}
       return;
     }
@@ -4214,13 +4224,14 @@ async function submit(f){
     if(hrs===''||isNaN(Number(hrs))||Number(hrs)<0) return toast('Enter the current run hours.');
     if(!fail) return toast('Enter a brief description of the failure.');
     if(!rpt) return toast('Enter who reported the failure.');
+    const fLoc=val(f,'failLoc');if(!fLoc) return toast('Enter the location where the failure occurred.');
     if(!r){
       if(e.status!=='On rental') return toast('Only a unit that is on rental can be shut down on site.');
       if(grpOpenDt(e).length) return toast('This unit already has an open shutdown. Restart it first.');
       const prev=e.hours;if(prev!==''&&prev!=null&&!isNaN(Number(prev))&&Number(hrs)<Number(prev)) return toast('Run hours cannot be lower than the last recorded '+prev+' hrs. Check the meter reading.');
     }
     const fp=r?{id:''}:seqPick('FR',val(f,'frno'));if(fp.err)return toast(fp.err);
-    const d=r?{...r,start,hoursAt:hrs,note:fail,reportedBy:rpt}:{equip:eid,customer:e.customer||'',project:e.project||'',start,end:'',reason:'Equipment fault',party:'',billable:'',hoursAt:hrs,reportedBy:rpt,note:fail,frNo:fp.id||nextFr()};
+    const d=r?{...r,start,hoursAt:hrs,note:fail,reportedBy:rpt,loc:fLoc}:{equip:eid,customer:e.customer||'',project:e.project||'',start,end:'',reason:'Equipment fault',party:'',billable:'',hoursAt:hrs,reportedBy:rpt,loc:fLoc,note:fail,frNo:fp.id||nextFr()};
     const did=r?r.id:nextDid();
     if(!(await put('downtime',did,d))) return;
     if(!r){await put('equipment',eid,{...rowData(e),hours:hrs,history:hist(e,'Shutdown on site — '+fail+' (reported by '+rpt+' · '+hrs+' run hrs)',start||undefined)});await grpNote(e,'Shutdown on site — '+fail+' (reported by '+rpt+' · '+hrs+' run hrs)',start||undefined)}

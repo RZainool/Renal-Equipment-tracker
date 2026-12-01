@@ -2282,7 +2282,7 @@ function viewSales(){
     const l=all.filter(x=>(!F.frP||x.project===F.frP)&&(!F.frS||(F.frS==='Open'?!x.end:!!x.end))&&(!F.frT||((eq(x.equip)||{}).type||'Other')===F.frT)&&(!F.frL||frLoc(x).toLowerCase()===F.frL.toLowerCase()));
     frsCount=[all.length,all.filter(x=>!x.end).length,all.filter(x=>x.end).length];
     body=`<div class="filters">${fSel('frP','All projects',projs,F.frP||'')}${fSel('frT','All equipment types',types,F.frT||'')}${fSel('frL','All locations',frLocs,F.frL||'')}${fSel('frS','All statuses',['Open','Complete'],F.frS||'')}</div>
-    <div class="tablewrap"><table class="eqtable"><thead><tr><th>Report no.</th><th>Project code</th><th>Client</th><th>Equipment</th><th>Location</th><th>Shutdown date</th><th>Restarted on</th><th>Demobilised on</th><th>Days</th><th>Technician</th><th>Cause</th><th>Status</th><th></th></tr></thead><tbody>${l.length?l.map(x=>{const d=Math.max(0,daysBetween(x.start,x.end||today()));return `<tr><td><span class="code">${esc(x.frNo)}</span></td><td>${esc(x.project||'—')}</td><td>${esc(x.customer||'—')}</td><td>${esc(x.equip)}</td><td>${esc(frLoc(x)||'—')}</td><td>${x.start?fd(x.start):'—'}</td><td>${x.end&&x.releasedBy!=='demob'&&x.outcome!=='yard'?fd(x.end):'—'}</td><td>${x.end&&(x.releasedBy==='demob'||x.outcome==='yard')?fd(x.end):'—'}</td><td class="ctr">${d}</td><td>${esc(x.techAssigned||'—')}</td><td>${esc(x.failureReason||'—')}</td><td><span class="chip ${x.end?'ok':'warn'}">${x.end?'Complete':'Open'}</span></td><td style="white-space:nowrap"><button class="btn sm" data-act="frview" data-id="${esc(x.id)}" data-from="frs">View</button> <button class="btn sm" data-act="frdoc" data-id="${esc(x.id)}">Word</button> <button class="btn sm" data-act="frpdf" data-id="${esc(x.id)}">PDF</button></td></tr>`}).join(''):'<tr><td colspan="13" class="empty">'+(all.length?'No failure reports match these filters.':'No failure reports yet. One is created each time a unit is shut down on site.')+'</td></tr>'}</tbody></table></div>`;
+    <div class="tablewrap"><table class="eqtable"><thead><tr><th>Report no.</th><th>Delivery date to location</th><th>Client</th><th>Equipment</th><th>Location</th><th>Shutdown date</th><th>Restarted on</th><th>Demobilised on</th><th>Days</th><th>Technician</th><th>Cause</th><th>Status</th><th></th></tr></thead><tbody>${l.length?l.map(x=>{const d=Math.max(0,daysBetween(x.start,x.end||today()));return `<tr><td><span class="code">${esc(x.frNo)}</span></td><td>${frDeliv(x)?fd(frDeliv(x)):'—'}</td><td>${esc(x.customer||'—')}</td><td>${esc(x.equip)}</td><td>${esc(frLoc(x)||'—')}</td><td>${x.start?fd(x.start):'—'}</td><td>${x.end&&x.releasedBy!=='demob'&&x.outcome!=='yard'?fd(x.end):'—'}</td><td>${x.end&&(x.releasedBy==='demob'||x.outcome==='yard')?fd(x.end):'—'}</td><td class="ctr">${d}</td><td>${esc(x.techAssigned||'—')}</td><td>${esc(x.failureReason||'—')}</td><td><span class="chip ${x.end?'ok':'warn'}">${x.end?'Complete':'Open'}</span></td><td style="white-space:nowrap"><button class="btn sm" data-act="frview" data-id="${esc(x.id)}" data-from="frs">View</button> <button class="btn sm" data-act="frdoc" data-id="${esc(x.id)}">Word</button> <button class="btn sm" data-act="frpdf" data-id="${esc(x.id)}">PDF</button></td></tr>`}).join(''):'<tr><td colspan="13" class="empty">'+(all.length?'No failure reports match these filters.':'No failure reports yet. One is created each time a unit is shut down on site.')+'</td></tr>'}</tbody></table></div>`;
   } else if(tab==='sold'){
     const units=S.equipment.filter(isSold),ids=new Set(units.map(e=>e.id)),q=(F.soQ||'').toLowerCase();
     /* units sold together (a unit and its CCU / skid) are kept as one line: the unit that was sold is the head, the others point to it through sale.with */
@@ -3645,6 +3645,7 @@ function projDates(sel){const r=projRec(sel)||{},us=unitsOn(sel),ds=us.map(u=>u.
   return {start:r.dateOut||ds[0]||'',end:r.dueBack||de[de.length-1]||'',val:durText(r)||'',cl:projClient(sel)}}
 /* Project log / failure report search: equipment type + location */
 const plMatch=(x,T,L)=>(!T||x.ty===T)&&(!L||String(x.loc||'').trim().toLowerCase()===L.toLowerCase());
+const frDeliv=x=>x.deliv||(eq(x.equip)||{}).dateOut||'';
 const frLoc=x=>{if(x.loc)return String(x.loc).trim();const e=eq(x.equip)||{};return String(e.rentLoc||e.location||'').trim()};
 function projLogEvents(sel){
       const k=sel.toLowerCase(),ev=[];
@@ -4367,7 +4368,7 @@ async function submit(f){
       if(e.dateOut&&sd<e.dateOut) return toast('The shutdown date is before the rental start date ('+fd(e.dateOut)+').');
       const note=val(f,'note');
       const fp=seqPick('FR',val(f,'frno'));if(fp.err)return toast(fp.err);
-      if(await put('downtime',nextDid(),{equip:e.id,customer:e.customer||'',project:e.project||'',start:sd,end:'',reason:'Equipment fault',party:'',billable:'',hoursAt:hrs,reportedBy:rpt,loc:fLoc,note:fail,frNo:fp.id||nextFr()})){
+      if(await put('downtime',nextDid(),{equip:e.id,customer:e.customer||'',project:e.project||'',deliv:e.dateOut||'',start:sd,end:'',reason:'Equipment fault',party:'',billable:'',hoursAt:hrs,reportedBy:rpt,loc:fLoc,note:fail,frNo:fp.id||nextFr()})){
         await put('equipment',e.id,{...rowData(e),hours:hrs,history:hist(e,'Shutdown on site — '+fail+' (reported by '+rpt+' · '+hrs+' run hrs)'+(note?' — '+note:''),sd)});await grpNote(e,'Shutdown on site — '+fail+' (reported by '+rpt+' · '+hrs+' run hrs)'+(note?' — '+note:''),sd);toast('Shutdown on site logged');go('open',{id:e.id})}
       return;
     }
@@ -4441,7 +4442,7 @@ async function submit(f){
       const prev=e.hours;if(prev!==''&&prev!=null&&!isNaN(Number(prev))&&Number(hrs)<Number(prev)) return toast('Run hours cannot be lower than the last recorded '+prev+' hrs. Check the meter reading.');
     }
     const fp=r?{id:''}:seqPick('FR',val(f,'frno'));if(fp.err)return toast(fp.err);
-    const d=r?{...r,start,hoursAt:hrs,note:fail,reportedBy:rpt,loc:fLoc}:{equip:eid,customer:e.customer||'',project:e.project||'',start,end:'',reason:'Equipment fault',party:'',billable:'',hoursAt:hrs,reportedBy:rpt,loc:fLoc,note:fail,frNo:fp.id||nextFr()};
+    const d=r?{...r,start,hoursAt:hrs,note:fail,reportedBy:rpt,loc:fLoc}:{equip:eid,customer:e.customer||'',project:e.project||'',deliv:e.dateOut||'',start,end:'',reason:'Equipment fault',party:'',billable:'',hoursAt:hrs,reportedBy:rpt,loc:fLoc,note:fail,frNo:fp.id||nextFr()};
     const did=r?r.id:nextDid();
     if(!(await put('downtime',did,d))) return;
     if(!r){await put('equipment',eid,{...rowData(e),hours:hrs,history:hist(e,'Shutdown on site — '+fail+' (reported by '+rpt+' · '+hrs+' run hrs)',start||undefined)});await grpNote(e,'Shutdown on site — '+fail+' (reported by '+rpt+' · '+hrs+' run hrs)',start||undefined)}

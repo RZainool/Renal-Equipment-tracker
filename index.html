@@ -583,10 +583,11 @@ async function grpNote(e,text,d){
   try{for(const m of grpOf(e).filter(x=>x.id!==e.id&&!isSold(x)&&x.status!=='Scrapped')){const cur=eq(m.id)||m;await put('equipment',m.id,{...rowData(cur),history:hist(cur,text+' · recorded with '+e.id,d)})}}finally{GRPB=false}
 }
 const isDown=e=>e.status==='On rental'&&grpOpenDt(e).length>0;
-/* A Skid / CCU rented together with the equipment installed in it is ONE rental. Only the unit that was picked for the rental counts and is listed; the others in the group follow it. */
-const rentRep=e=>{const g=grpOf(e).filter(x=>x.status==='On rental');if(g.length<2)return e;return g.find(x=>x.id===e.rentSel)||g.find(x=>x.type!=='Skid / CCU')||g[0]};
-const rentDup=e=>e.status==='On rental'&&rentRep(e).id!==e.id;
-const rentWith=e=>grpOf(e).filter(x=>x.id!==e.id&&x.status==='On rental').map(x=>x.id);
+/* A Skid / CCU sent out or serviced together with the equipment installed in it is ONE job. Only the unit that was picked counts and is listed; the others in the group follow it. This applies to rentals and to every service status (Level 1/2/3, To be assessed, Under repair). */
+const grpRep=e=>{const g=grpOf(e).filter(x=>x.status===e.status);if(g.length<2)return e;return g.find(x=>x.id===e.rentSel)||g.find(x=>x.type!=='Skid / CCU')||g[0]};
+const rentRep=grpRep;
+const rentDup=e=>(e.status==='On rental'||isRepair(e.status))&&grpRep(e).id!==e.id;
+const rentWith=e=>(e.status==='On rental'||isRepair(e.status))?grpOf(e).filter(x=>x.id!==e.id&&x.status===e.status).map(x=>x.id):[];
 const effStatus=e=>(e.status==='On rental'&&e.dueBack&&e.dueBack<today())?'Overdue':e.status;
 const daysBetween=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
 const nextDid=()=>'SD-'+String(Math.max(0,...S.downtime.map(t=>parseInt(String(t.id).replace(/\D/g,''))||0))+1).padStart(4,'0');
@@ -1574,7 +1575,7 @@ const tile=(act,id,num,label,sub)=>`<button class="stat" data-act="${act}" data-
 const SUM_COLS=[['Available','Available'],['On rental','On Rental'],['Level 1 service','Level 1 Service'],['Level 2 service','Level 2 Service'],['Level 3 service','Level 3 Service'],['To be assessed','To Be Assessed'],['New','New (Unassembled)'],['Scrapped','Scrapped'],['Sold','Sold']];
 function statusSummary(){
   const ty=e=>e.type||'Other',cats=TYPES.map(x=>x[0]),inCat=S.equipment.filter(e=>cats.includes(ty(e))),hidden=S.equipment.length-inCat.length;
-  const cnt=(list,k)=>list.filter(e=>k==='Sold'?isSold(e):(e.status===k&&!isSold(e)&&!(k==='On rental'&&rentDup(e)))).length,cell=(n,k,list)=>{const od=k==='On rental'&&list?list.filter(e=>e.status==='On rental'&&!rentDup(e)&&!isSold(e)&&effStatus(e)==='Overdue').length:0;return `<td style="text-align:center${n?'':';opacity:.45'}">${n}${od?` <small class="bad" style="font-weight:700;white-space:nowrap;color:var(--bad)">· ${od} overdue</small>`:''}</td>`};
+  const cnt=(list,k)=>list.filter(e=>k==='Sold'?isSold(e):(e.status===k&&!isSold(e)&&!((k==='On rental'||isRepair(k))&&rentDup(e)))).length,cell=(n,k,list)=>{const od=k==='On rental'&&list?list.filter(e=>e.status==='On rental'&&!rentDup(e)&&!isSold(e)&&effStatus(e)==='Overdue').length:0;return `<td style="text-align:center${n?'':';opacity:.45'}">${n}${od?` <small class="bad" style="font-weight:700;white-space:nowrap;color:var(--bad)">· ${od} overdue</small>`:''}</td>`};
   const rows=cats.map(c=>{const u=S.equipment.filter(e=>ty(e)===c);return `<tr><td><b>${esc(c)}</b></td>${SUM_COLS.map(([k])=>cell(cnt(u,k),k,u)).join('')}<td style="text-align:center"><b>${u.length}</b></td></tr>`}).join('');
   const all=inCat,other=all.filter(e=>!SUM_COLS.some(c=>c[0]===e.status)).length;
   return `<div class="panel sumpanel" style="padding:16px;display:flex;flex-direction:column;gap:10px">
@@ -1626,7 +1627,7 @@ function viewHome(){
 function viewList(){
   const q=F.q.toLowerCase();
   const rows=S.equipment.filter(e=>(!q||[e.id,label(e),e.serial,e.location,e.customer,e.project,e.skid,e.type].join(' ').toLowerCase().includes(q))
-    &&(!F.type||e.type===F.type)&&(!F.status||(F.status==='__repair'?isRepair(e.status):F.status==='__down'||F.status==='Shutdown on site'?isDown(e):F.status==='Overdue'?effStatus(e)==='Overdue':F.status==='Sold'?isSold(e):e.status===F.status))).filter(e=>F.status!=='On rental'||!F.client||(e.customer||'')===F.client).filter(e=>F.status!=='On rental'||!rentDup(e)).sort((a,b)=>a.id.localeCompare(b.id));
+    &&(!F.type||e.type===F.type)&&(!F.status||(F.status==='__repair'?isRepair(e.status):F.status==='__down'||F.status==='Shutdown on site'?isDown(e):F.status==='Overdue'?effStatus(e)==='Overdue':F.status==='Sold'?isSold(e):e.status===F.status))).filter(e=>F.status!=='On rental'||!F.client||(e.customer||'')===F.client).filter(e=>!(F.status==='On rental'||F.status==='__repair'||isRepair(F.status))||!rentDup(e)).sort((a,b)=>a.id.localeCompare(b.id));
   const rn=F.status==='On rental',ab=true;
   const certCell=e=>{const n=allCerts(e).length,x=certExp(e).length;return n?`<span class="code${x?' flash':''}" title="${n} certificate${n>1?'s':''} (incl. Laing)${x?' · '+x+' expired':''}">${n}</span>`:'<span title="No certificates uploaded">0</span>'};
   const mrCell=e=>{const n=mrsFor(e).length;return n?`<span class="code" title="${n} material requisition${n>1?'s':''}">${n}</span>`:'<span title="No material requisitions">0</span>'};
@@ -1636,7 +1637,7 @@ function viewList(){
   return `
   
   <h2>Equipment</h2>
-  ${(()=>{const T=S.equipment.filter(e=>!F.type||e.type===F.type);return cnts([[T.filter(e=>!gone(e)).length,F.type?'Total '+F.type:'Total units'],[T.filter(e=>e.status==='Available').length,'Available','ok'],[T.filter(e=>e.status==='On rental'&&!rentDup(e)).length,'On rental','info'],[T.filter(e=>isRepair(e.status)).length,'In service / repair','warn'],[T.filter(isSold).length,'Sold']])})()}
+  ${(()=>{const T=S.equipment.filter(e=>!F.type||e.type===F.type);return cnts([[T.filter(e=>!gone(e)).length,F.type?'Total '+F.type:'Total units'],[T.filter(e=>e.status==='Available').length,'Available','ok'],[T.filter(e=>e.status==='On rental'&&!rentDup(e)).length,'On rental','info'],[T.filter(e=>isRepair(e.status)&&!rentDup(e)).length,'In service / repair','warn'],[T.filter(isSold).length,'Sold']])})()}
   <div class="filters">
     <input class="f-in" id="q" placeholder="Search ID, serial, location" value="${esc(F.q)}" aria-label="Search equipment" style="font-size:16px;padding:11px 12px;border:2px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink)">
     <select id="fType" aria-label="Filter by type" style="font-size:16px;padding:11px 12px;border:2px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink)"><option value="">All types</option>${opt(types,F.type)}</select>
@@ -1645,7 +1646,7 @@ function viewList(){
   </div>
   <div class="actions"><button class="btn pri" data-act="go" data-v="add">Add equipment</button><span class="hint" style="align-self:center">${rows.length} of ${S.equipment.length}</span></div>
   ${rn?rentalTbl:`<div class="tablewrap"><table class="eqtable"><thead><tr><th scope="col" title="Unique code for the unit. A second code is the Skid / CCU it is installed in.">Equipment ID</th><th scope="col" title="Category of equipment.">Type</th><th scope="col" title="Model of the unit.">Model</th><th scope="col" title="Current state: available, on rental, service level, overdue, sold.">Status</th><th scope="col" title="Client while the unit is on rental (buyer if sold); otherwise its current location (compound, yard or site).">Location / Client</th>${so?'':(ab?'':'<th scope="col" title="Date the rental ends.">Due back</th>')+'<th scope="col" title="Components / parts with a validity period: how many are still valid and how many are overdue.">Component/ Parts</th><th scope="col" title="Number of certificates uploaded for this unit. Flashes if any has expired.">Certificates</th><th scope="col" title="Material requisitions raised for this unit">MRs</th>'}</tr></thead><tbody>${rows.length?rows.map(e=>{const sd=e.status==='Sold',ss=soldSvc(e),z=sd?'':null;return `<tr class="eqrow" tabindex="0" data-act="open" data-id="${esc(e.id)}">
-    <td>${sd?`<span class="code">${esc(e.id)}</span>`+(e.skid?` <span class="code" title="Sold together with this Skid / CCU">${esc(e.skid)}</span>`:''):idTag(e)+expBadge(e)+skContents(e)}</td><td>${esc(e.type||'—')}</td><td>${esc(e.model||'—')}</td>
+    <td>${sd?`<span class="code">${esc(e.id)}</span>`+(e.skid?` <span class="code" title="Sold together with this Skid / CCU">${esc(e.skid)}</span>`:''):idTag(e)+expBadge(e)+skContents(e)+(isRepair(e.status)&&rentWith(e).length&&(F.status==='__repair'||isRepair(F.status))?`<span class="sub" style="display:block;font-size:13px;color:var(--muted)">In service with: ${esc(rentWith(e).join(', '))}</span>`:'')}</td><td>${esc(e.type||'—')}</td><td>${esc(e.model||'—')}</td>
     <td>${sd?`<span class="chip ${CLS.Sold||'off'}">${esc(soldLabel(e))}</span>`:`<span class="stk">${chip(e)}${occChip(e)}${e.status==='On rental'&&e.dueBack?`<small style="white-space:nowrap;font-weight:600${e.dueBack<=today()?';color:var(--bad)':''}">Due ${fd(e.dueBack)}</small>`:''}</span>`}</td>
     <td>${sd||(ss&&so)?esc(((e.sale&&e.sale.buyer)||'—')):e.status==='On rental'?esc(e.customer||e.location||'—'):esc(e.location||'—')}</td>${so?'':`${ab?'':`<td>${!sd&&e.status==='On rental'&&e.dueBack?fd(e.dueBack):sd?'':'—'}</td>`}
     <td>${sd?'':cntCell(e)}</td><td class="ctr">${sd?'':(()=>{const n=allCerts(e).length,x=certExp(e).length;return n?`<span class="code${x?' flash':''}" title="${n} certificate${n>1?'s':''} (incl. Laing)${x?' · '+x+' expired':''}">${n}</span>`:'<span title="No certificates uploaded">0</span>'})()}</td>${sd?'':`<td class="ctr">${(()=>{const n=mrsFor(e).length;return n?`<span class="code" title="${n} material requisition${n>1?'s':''}">${n}</span>`:'<span title="No material requisitions">0</span>'})()}</td>`}`}</tr>`}).join(''):`<tr><td colspan="${so?5:ab?8:9}" class="empty">${S.equipment.length?'No equipment matches those filters.':'No equipment yet.'}</td></tr>`}</tbody></table></div>`}`;
@@ -4411,7 +4412,7 @@ async function submit(f){
       if(d.dateOut&&d.dueBack<d.dateOut) return toast('The demobilisation date is before the delivery date.');
       line='On rental to '+(d.customer||'project')+(d.project?' · '+d.project:'')+(durText(d)?' · '+durText(d):'')+(d.dueBack?' (due '+fd(d.dueBack)+')':'')+(d.dateOut?' · start date: '+fd(d.dateOut):'')+(e.hours!==''&&e.hours!=null?' · run hrs at start: '+e.hours:'');
     }
-    if(isRepair(st)){d.repairNote=val(f,'issue');d.svcReq=val(f,'svcReq');if(!d.svcReq)return toast('Enter the date the service was requested.');line=st+' (requested '+fd(d.svcReq)+')'+(d.repairNote?': '+d.repairNote:'')}
+    if(isRepair(st)){d.repairNote=val(f,'issue');d.svcReq=val(f,'svcReq');d.rentSel=e.id;if(!d.svcReq)return toast('Enter the date the service was requested.');line=st+' (requested '+fd(d.svcReq)+')'+(d.repairNote?': '+d.repairNote:'')}
     if(st==='Scrapped'){d.scrapReq=val(f,'scrapReq');if(!d.scrapReq)return toast('Enter the date the scrapping was requested.');const sd=await scrapDocs(f,e.id,e);if(sd.err)return toast(sd.err);d.scrapPic=sd.pic;d.scrapSign=sd.sign;line+=' (requested '+fd(d.scrapReq)+')'+(sd.pic?' · equipment picture attached':'')+(sd.sign?' · sign-off sheet attached':'')}
     if((st==='Scrapped')&&e.skid){d.skid='';d.skidDate='';line+=' (removed from '+e.skid+')'}
     const note=val(f,'note'); if(note) line+=' — '+note;

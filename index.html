@@ -408,14 +408,14 @@ html .eqpics figcaption{font-size:12px;color:var(--muted);margin-top:4px}
 const AUTH=(function(){
   const RANK={viewer:1,operator:2,admin:3},LABEL={viewer:'Viewer',operator:'Operator',admin:'Admin'};
   const VIEW_ACTS=new Set('home go list open filter due tickets tkt skids storage sales salestab mrs mrtab pers persopen perscerts certs certview certdl certzip fo focertview laing laingpdf pdfview pdfdl mrpdf mrpdfdl mrrecview mrrecpdf plopen plpdf histview histpdf histdoc frview frpdf frdoc frback print printjc printmr osprint pcertpdf perslv plnav myleave pldayopen plmedview csv csvdown csvcerts fsconnect fsreconnect soon mssignin mssignout msload fsload'.split(' '));
-  const OPER_ACTS=new Set('certadd certedit certnew pcadd pcertadd persadd pladd foadd fosaveprint osedit mredit mropen mrrecall mrrecsave tsadd tsdel wladd wlrm recadd recdel downnew downedit restart saveone jclfill jclnow jclpick frclose projcloseok projcloseno pledit plesave plereset plenew plenewrm plehide plerestore projopen projclose salemore salesgo'.split(' '));
-  const VIEWER_NO_VIEWS=new Set(['persmax','persall','add','edit','added','status','demob','skidform','install','down','restart','ticketnew','fredit','foform','sell','histedit','histall','perscert','cert']);
+  const OPER_ACTS=new Set('certadd certedit certnew pcadd pcertadd pcertedit persadd pladd foadd fosaveprint osedit mredit mropen mrrecall mrrecsave tsadd tsdel wladd wlrm recadd recdel downnew downedit restart saveone jclfill jclnow jclpick frclose projcloseok projcloseno pledit plesave plereset plenew plenewrm plehide plerestore projopen projclose salemore salesgo'.split(' '));
+  const VIEWER_NO_VIEWS=new Set(['persmax','persall','add','edit','added','status','demob','skidform','install','down','restart','ticketnew','fredit','foform','sell','histedit','histall','perscert','pcertedit','cert']);
   const OPER_NO_VIEWS=new Set(['persmax','persall','histedit','histall']);
   /* Default sign-ins. Admin changes these under Account. */
   const DEFAULTS=[['Admin','admin','1068'],['Operator','operator','2468'],['Viewer','viewer','1357']];
   /* Site sections a user can be given. A user with no "a" list (older users) can open every section. Admin always can. */
   const SECS=[['equip','Equipment & Assets'],['tickets','Maintenance log'],['sales','Sales & Rentals'],['mrs','Material Requisitions'],['pers','Rental Personnel'],['due','Service schedule'],['certs','Certificates'],['storage','OneDrive storage']];
-  const VIEW_SEC={list:'equip',open:'equip',add:'equip',edit:'equip',added:'equip',status:'equip',demob:'equip',skids:'equip',skidform:'equip',install:'equip',down:'equip',restart:'equip',fr:'equip',fredit:'equip',histedit:'equip',histall:'equip',sell:['equip','sales'],tickets:'tickets',ticket:'tickets',ticketnew:'tickets',sales:'sales',mr:'mrs',pers:'pers',persform:'pers',perscert:'pers',perscerts:'pers',persmax:'pers',persall:'pers',due:'due',certsdue:'certs',cert:'certs',fo:'certs',foform:'certs',laing:'certs',storage:'storage'};
+  const VIEW_SEC={list:'equip',open:'equip',add:'equip',edit:'equip',added:'equip',status:'equip',demob:'equip',skids:'equip',skidform:'equip',install:'equip',down:'equip',restart:'equip',fr:'equip',fredit:'equip',histedit:'equip',histall:'equip',sell:['equip','sales'],tickets:'tickets',ticket:'tickets',ticketnew:'tickets',sales:'sales',mr:'mrs',pers:'pers',persform:'pers',perscert:'pers',perscerts:'pers',pcertedit:'pers',persmax:'pers',persall:'pers',due:'due',certsdue:'certs',cert:'certs',fo:'certs',foform:'certs',laing:'certs',storage:'storage'};
   const REMOVE_ACTS=new Set('delete fodel logdel mrdel persdel projdel certrm pdfrem plevdel plfrem'.split(' '));
   const ACT_SEC={filter:'equip',skids:'equip',tickets:'tickets',sales:'sales',mrs:'mrs',pers:'pers',due:'due',certs:'certs',storage:'storage'};
   const hash=(n,p)=>{const s='laing|'+String(n).trim().toLowerCase()+'|'+p;let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return (4294967296*(2097151&h2)+(h1>>>0)).toString(36)};
@@ -1584,7 +1584,7 @@ function statusSummary(){
     ${hidden?`<div class="hint">${hidden} unit${hidden===1?'':'s'} in a category that is no longer offered (for example Forklifts) ${hidden===1?'is':'are'} not shown here.</div>`:''}
     ${other?`<div class="hint">${other} unit${other===1?'':'s'} with another status (for example Shutdown on site) ${other===1?'is':'are'} counted in TOTAL only.</div>`:''}</div>`;
 }
-const NAV_OF={list:'filter',open:'filter',add:'filter',edit:'filter',added:'filter',status:'filter',demob:'filter',skids:'filter',skidform:'filter',install:'filter',down:'filter',restart:'filter',fr:'filter',fredit:'filter',histedit:'filter',histall:'filter',sell:'filter',tickets:'tickets',ticket:'tickets',ticketnew:'tickets',sales:'sales',mr:'mrs',pers:'pers',persform:'pers',perscert:'pers',perscerts:'pers',persmax:'pers',persall:'pers',persleave:'myleave',due:'due',certsdue:'certs',cert:'certs',fo:'certs',foform:'certs',laing:'certs',storage:'storage'};
+const NAV_OF={list:'filter',open:'filter',add:'filter',edit:'filter',added:'filter',status:'filter',demob:'filter',skids:'filter',skidform:'filter',install:'filter',down:'filter',restart:'filter',fr:'filter',fredit:'filter',histedit:'filter',histall:'filter',sell:'filter',tickets:'tickets',ticket:'tickets',ticketnew:'tickets',sales:'sales',mr:'mrs',pers:'pers',persform:'pers',perscert:'pers',perscerts:'pers',persmax:'pers',persall:'pers',pcertedit:'pers',persleave:'myleave',due:'due',certsdue:'certs',cert:'certs',fo:'certs',foform:'certs',laing:'certs',storage:'storage'};
 function topNav(n){let cur=NAV_OF[n||view.n]||'';const mp=myPerson();if(cur==='myleave'&&!mp)cur='pers';return topNavBase().replace(/<button class="link"( data-tip="[^"]*" aria-label="[^"]*" data-act="(\w+)")/g,(m,rest,a)=>'<button class="link'+(a===cur?' on':'')+'"'+(a===cur?' aria-current="page"':'')+rest).replace(/<\/nav>\s*$/,mp?'<button class="link'+(cur==='myleave'?' on':'')+'"'+(cur==='myleave'?' aria-current="page"':'')+' data-tip="My leave calendar" aria-label="My leave calendar" data-act="myleave"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>My leave calendar</span></button></nav>':'</nav>')}
 function topNavBase(){return `<nav class="topnav" aria-label="Sections"><button class="link" data-tip="Equipment &amp; Assets" aria-label="Equipment &amp; Assets" data-act="filter" data-id=""><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="11" rx="2"/><path d="M13 8.5 10 12h4l-3 3.5M6 17v3M18 17v3M5 6V4M9 6V4"/></svg><span>Equipment &amp; Assets</span></button><button class="link" data-tip="Maintenance log" aria-label="Maintenance log" data-act="tickets"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><span>Maintenance log</span></button><button class="link" data-tip="Sales &amp; Rentals" aria-label="Sales &amp; Rentals" data-act="sales"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11l2-8H6"/></svg><span>Sales &amp; Rentals</span></button><button class="link" data-tip="Material Requisitions" aria-label="Material Requisitions" data-act="mrs"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l1 2h3v16H5V5h3z"/><path d="M9 11h6M9 15h6"/></svg><span>Material Requisitions</span></button><button class="link" data-tip="Rental Personnel" aria-label="Rental Personnel" data-act="pers"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.2c2.6.2 4.5 2.4 4.5 5.8"/></svg><span>Rental Personnel</span></button><span class="tsep" aria-hidden="true"></span><button class="link" data-tip="Service schedule" aria-label="Service schedule" data-act="due"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Service schedule</span></button><button class="link" data-tip="Certificates" aria-label="Certificates" data-act="certs"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="M8.5 14 7 22l5-3 5 3-1.5-8"/></svg><span>Certificates</span></button><button class="link" data-tip="OneDrive storage" aria-label="OneDrive storage" data-act="storage"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-8 5.5 5.5 0 0 1 10.6 1.5A3.5 3.5 0 0 1 17 18z"/></svg><span>OneDrive storage</span></button></nav>`}
 function viewHome(){
@@ -3243,35 +3243,49 @@ async function pSave(updates){
   if(!db){LV_SYNC=true;persist()}
   return true;
 }
+/* Name used when the page is printed / saved as PDF: follows the drop-downs on View certificates and Leave calendar. */
+function persPrintName(){
+  let a=null;
+  if(view.n==='perscerts'){
+    const p=S.personnel.find(x=>x.id===F.pcp),st={valid:'Valid certificate',out:'Outstanding certificate',exp:'Expired certificate'}[F.pcs];
+    a=['Certificates',pCertNames().includes(F.pcn)?F.pcn:'All certificates',p?p.name:'All personnel',st||'All statuses'];
+  }else if(view.n==='persleave'){
+    const p=AUTH.isAdmin()?S.personnel.find(x=>x.id===view.id):myPerson(),ym=/^\d{4}-\d{2}$/.test(view.ym||'')?view.ym:today().slice(0,7);
+    a=['Leave Calendar',p?p.name:'',ym.slice(0,4)];
+  }
+  return a?a.filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g,'-'):'';
+}
+function printPage(){
+  const t0=document.title,n=persPrintName();
+  if(n){document.title=n;addEventListener('afterprint',()=>{document.title=t0},{once:true})}
+  window.print();
+}
 function viewPersLeave(){
   const adm=AUTH.isAdmin(),mine=myPerson(),nav=AUTH.allowView('pers');
   const p=adm?(S.personnel.find(x=>x.id===view.id)||null):mine;
   const sorted=[...S.personnel].sort((a,b)=>(a.name||'').localeCompare(b.name||''));
   const ss='font-size:16px;padding:11px 12px;border:2px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink)';
-  const picker=adm?`<div class="filters"><select id="plwho" aria-label="Choose a person" style="${ss}"><option value="">— choose a person —</option>${sorted.map(x=>`<option value="${esc(x.id)}" ${p&&x.id===p.id?'selected':''}>${esc(x.name||x.id)}${x.empId?' · '+esc(x.empId):''}</option>`).join('')}</select></div>`:'';
-  const top=`<h2>${adm||!p?'Leave calendar':'My leave calendar'}</h2><div class="noprint">${nav?persTabs('lv'):''}</div>${picker}`;
-  if(!p)return top+`<div class="panel"><div class="empty">${adm?(S.personnel.length?'Choose a person to see their calendar, certificates and leave.':'Add a person first (tab 2).'):'Your sign-in is not linked to a personnel record yet. Ask the admin to open your record under Rental Personnel and enter your sign-in name there.'}</div></div>`;
+  const picker=adm?`<div class="filters noprint"><select id="plwho" aria-label="Choose a person" style="${ss}"><option value="">— choose a person —</option>${sorted.map(x=>`<option value="${esc(x.id)}" ${p&&x.id===p.id?'selected':''}>${esc(x.name||x.id)}${x.empId?' · '+esc(x.empId):''}</option>`).join('')}</select></div>`:'';
+  const top=`${p?`<div class="noprint" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" type="button" data-act="print" aria-label="Print this page">🖨 Print</button></div>`:''}<h2>${adm||!p?'Leave calendar':'My leave calendar'}</h2><div class="noprint">${nav?persTabs('lv'):''}</div>${picker}`;
+  if(!p)return top+`<div class="panel"><div class="empty">${adm?(S.personnel.length?'Choose a person to see their calendar and leave.':'Add a person first (tab 2).'):'Your sign-in is not linked to a personnel record yet. Ask the admin to open your record under Rental Personnel and enter your sign-in name there.'}</div></div>`;
   const ym=/^\d{4}-\d{2}$/.test(view.ym||'')?view.ym:today().slice(0,7),Y=+ym.slice(0,4),M=+ym.slice(5,7);
   const prev=M===1?(Y-1)+'-12':Y+'-'+pad(M-1),next=M===12?(Y+1)+'-01':Y+'-'+pad(M+1);
   const st=lvStats(p,Y),mname=new Date(Date.UTC(Y,M-1,1)).toLocaleDateString(undefined,{month:'long',year:'numeric',timeZone:'UTC'});
   const first=new Date(Date.UTC(Y,M-1,1)).getUTCDay(),dim=new Date(Date.UTC(Y,M,0)).getUTCDate(),td=today();
   const byD={};(p.leave||[]).forEach(x=>{byD[x.d]=x});
-  const certOn={};(p.certs||[]).forEach(c=>{if(c.expires)(certOn[c.expires]=certOn[c.expires]||[]).push(certName(c))});
   let cells=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<div class="plhd">${d}</div>`).join('')+'<div></div>'.repeat(first);
   for(let d=1;d<=dim;d++){
-    const ds=ym+'-'+pad(d),e=byD[ds],ce=certOn[ds],ov=e&&st.over.has(ds);
-    cells+=`<button type="button" class="plday${ds===td?' today':''}${ov?' over':''}" data-act="pldayopen" data-id="${esc(p.id)}" data-d="${ds}" aria-label="${fd(ds)}${e?' · '+esc(ltype(e.t)[1]):''}${ov?' · over the limit':''}${ce?' · certificate expires: '+esc(ce.join(', ')):''}"><span class="n">${d}</span>${e?`<span class="lv chip ${ltype(e.t)[2]}" title="${esc(ltype(e.t)[1]+(e.n?" · "+e.n:""))}">${esc(ltype(e.t)[3]||ltype(e.t)[1])}</span>`:''}${ce?`<span class="ce" title="Certificate expires: ${esc(ce.join(', '))}">⚠<span class="cen"> ${esc(ce.join(', '))}</span></span>`:''}</button>`;
+    const ds=ym+'-'+pad(d),e=byD[ds],ov=e&&st.over.has(ds);
+    cells+=`<button type="button" class="plday${ds===td?' today':''}${ov?' over':''}" data-act="pldayopen" data-id="${esc(p.id)}" data-d="${ds}" aria-label="${fd(ds)}${e?' · '+esc(ltype(e.t)[1]):''}${ov?' · over the limit':''}"><span class="n">${d}</span>${e?`<span class="lv chip ${ltype(e.t)[2]}" title="${esc(ltype(e.t)[1]+(e.n?" · "+e.n:""))}">${esc(ltype(e.t)[3]||ltype(e.t)[1])}</span>`:''}</button>`;
   }
   const sum=`<div class="tablewrap"><table class="eqtable"><thead><tr><th>Leave type · ${Y}</th><th>Maximum</th><th>Taken</th><th>Remaining</th><th>Over-taken</th></tr></thead><tbody>${st.rows.map(r=>`<tr><td><span class="chip ${ltype(r.k)[2]}">${esc(ltype(r.k)[1])}</span></td><td>${LTYPES.find(x=>x[0]===r.k)[4]?'Recorded only':r.max==null?'No limit set':r.max+' day'+(r.max===1?'':'s')}</td><td>${r.taken}</td><td>${r.left==null?'—':r.left}</td><td>${r.over?`<span class="chip bad">${r.over} day${r.over===1?'':'s'} over</span>`:'—'}</td></tr>`).join('')}<tr><td colspan="4"><b>Total over-taken leave in ${Y}</b></td><td>${st.total?`<span class="chip bad">${st.total} day${st.total===1?'':'s'}</span>`:'0'}</td></tr></tbody></table></div>`;
   const cal=`<div class="plnav noprint"><button class="btn sm" type="button" data-act="plnav" data-ym="${prev}" aria-label="Previous month">‹</button><b>${esc(mname)}</b><button class="btn sm" type="button" data-act="plnav" data-ym="${next}" aria-label="Next month">›</button><button class="btn sm ghost" type="button" data-act="plnav" data-ym="${td.slice(0,7)}">Today</button></div>
-    <div class="hint">Click a day to record or change leave. Use "To" in the box to log several days at once.</div>
-    <div class="plkey">${LTYPES.map(l=>`<span class="chip ${l[2]}">${l[1]}</span>`).join('')}<span><span style="color:var(--bad);font-weight:700">Red box</span> = over the maximum</span><span><span style="color:var(--bad);font-weight:700">⚠</span> = a certificate expires that day</span></div>
-    <div class="panel" style="padding:8px;max-width:552px"><div class="plgrid">${cells}</div></div>`;
-  const certs=[...(p.certs||[])].sort((a,b)=>(a.expires||'9999').localeCompare(b.expires||'9999'));
-  const ctab=`<h3>Certificates</h3>${certs.length?`<div class="tablewrap"><table class="eqtable"><thead><tr><th>Certificate</th><th>Issued</th><th>Expires</th><th>Status</th><th>PDF</th></tr></thead><tbody>${certs.map(c=>{const t=certStatus(c);return `<tr><td><b>${esc(certName(c))}</b></td><td>${c.issued?fd(c.issued):'—'}</td><td>${c.expires?`<span class="${t.k==='exp'?'flash':''}">${fd(c.expires)}</span>`:'No expiry date'}</td><td><span class="chip ${t.cls}">${esc(t.t)}</span></td><td>${c.file?`<button type="button" class="btn sm ghost" data-act="pcertpdf" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">View PDF</button>`:'—'}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="panel"><div class="empty">No certificates on file yet.</div></div>'}`;
+    <div class="hint noprint">Click a day to record or change leave. Use "To" in the box to log several days at once.</div>
+    <div class="plkey noprint">${LTYPES.map(l=>`<span class="chip ${l[2]}">${l[1]}</span>`).join('')}<span><span style="color:var(--bad);font-weight:700">Red box</span> = over the maximum</span></div>
+    <div class="panel noprint" style="padding:8px;max-width:552px"><div class="plgrid">${cells}</div></div>`;
   const es=lvYear(p,Y).sort((a,b)=>a.d.localeCompare(b.d));
   const etab=`<h3>Leave recorded in ${Y}</h3>${es.length?`<div class="tablewrap"><table class="eqtable"><thead><tr><th>Date</th><th>Type</th><th>Note</th><th>Recorded by</th><th></th></tr></thead><tbody>${es.map(x=>`<tr><td>${fd(x.d)}</td><td><span class="chip ${ltype(x.t)[2]}">${esc(ltype(x.t)[1])}</span>${st.over.has(x.d)?' <span class="chip bad">Over limit</span>':''}</td><td>${esc(x.n||'—')}${lvDocs(p,x)}</td><td>${esc(x.by||'—')}</td><td class="noprint"><button type="button" class="btn sm ghost" data-act="pldayopen" data-id="${esc(p.id)}" data-d="${x.d}">Edit</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="panel"><div class="empty">No leave recorded this year.</div></div>'}`;
-  return top+`<h3 class="pgt" style="margin-top:12px">${esc(p.name||'')}${p.empId?' · '+esc(p.empId):''}${p.role?' · '+esc(p.role):''}</h3>`+sum+cal+ctab+etab;
+  return top+`<style>@media print{.lcv .tablewrap{overflow:visible!important}.lcv .eqtable{min-width:0!important;width:100%!important}.lcv .eqtable th,.lcv .eqtable td{padding:4px 6px!important;white-space:normal!important}}</style><h3 class="pgt" style="margin-top:12px">${esc(p.name||'')}${p.empId?' · '+esc(p.empId):''}${p.role?' · '+esc(p.role):''}</h3>`+sum+cal+(es.length<=15?'<div style="break-inside:avoid">'+etab+'</div>':etab);
 }
 function openLeaveDlg(pid,d0){
   const p=S.personnel.find(x=>x.id===pid),mine=myPerson();
@@ -3334,7 +3348,7 @@ function openLeaveDlg(pid,d0){
 }
 function viewPersMax(){
   const Y=F.plY||+today().slice(0,4),ps=[...S.personnel].sort((a,b)=>(a.name||'').localeCompare(b.name||'')),lim=lvLimits(Y);
-  const head=`<div class="noprint" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" type="button" data-act="print" aria-label="Print this page">🖨 Print</button></div><h2>Rental Personnel</h2><div class="noprint">${persTabs('mx')}</div>`;
+  const head=`<h2>Rental Personnel</h2><div class="noprint">${persTabs('mx')}</div>`;
   if(!ps.length)return head+'<div class="panel"><div class="empty">Add a person first (tab 2).</div></div>';
   const tot=ps.reduce((n,p)=>n+lvStats(p,Y).total,0);
   return head+`<div class="hint">Set the maximum days allowed for the year. The same maximum applies to all personnel. Leave a box empty for no limit. Days taken beyond the maximum are recorded as over-taken leave.</div>
@@ -3345,7 +3359,7 @@ function viewPersMax(){
 }
 function viewPersAll(){
   const Y=F.plY||+today().slice(0,4),ps=[...S.personnel].sort((a,b)=>(a.name||'').localeCompare(b.name||''));
-  const head=`<div class="noprint" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" type="button" data-act="print" aria-label="Print this page">🖨 Print</button></div><h2>Rental Personnel</h2><div class="hint printonly">Printed ${fd(today())} · Leave in ${Y}</div><div class="noprint">${persTabs('all')}</div>`;
+  const head=`<h2>Rental Personnel</h2><div class="hint printonly">Printed ${fd(today())} · Leave in ${Y}</div><div class="noprint">${persTabs('all')}</div>`;
   if(!ps.length)return head+'<div class="panel"><div class="empty">Add a person first (tab 2).</div></div>';
   const rows=ps.map(p=>({p,st:lvStats(p,Y),os:lvOutstanding(p,Y)}));
   const tot=LTYPES.map(l=>rows.reduce((n,r)=>n+(r.st.rows.find(x=>x.k===l[0])||{taken:0}).taken,0));
@@ -3368,10 +3382,13 @@ async function savePersMax(){
   if(await pSave(ups)){toast('Leave maximums for '+Y+' saved for everyone');render()}
 }
 function viewPers(){
-  const add=view.n==='persform',cer=view.n==='perscert',vc=view.n==='perscerts';
-  const tabs=persTabs(add?'add':cer?'cer':vc?'vc':'view');
+  const add=view.n==='persform',cer=view.n==='perscert',vc=view.n==='perscerts',one=view.n==='pcertedit';
+  const tabs=persTabs(add?'add':cer?'cer':vc||one?'vc':'view');
   let body='';
-  if(vc){
+  if(one){
+    const p=S.personnel.find(x=>x.id===view.id),c=p&&view.cid?(p.certs||[]).find(x=>x.id===view.cid):null;
+    body=!p||(view.cid&&!c)?'<div class="panel"><div class="empty">That certificate is no longer on file.</div></div>':`<form class="form" id="frm" autocomplete="off"><h3>${c?'Edit':'Add'} certificate · ${esc(p.name||'—')}</h3><div id="pcerts" class="stack">${pcRow(certN++,c||{type:'Other',label:view.name||''}).replace(/<div><button[^>]*data-act="certrm"[^]*?<\/button><\/div>/,'')}</div>${c&&c.file?`<div class="hint"><button type="button" class="btn sm ghost" data-act="pcertpdf" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">View current PDF</button></div>`:''}<div class="actions"><button class="btn pri" type="submit">Save certificate</button><button class="btn ghost" type="button" data-act="perscerts">Cancel</button></div></form>`;
+  } else if(vc){
     const names=pCertNames(),sel0=names.includes(F.pcn)?F.pcn:'',pp=S.personnel.some(x=>x.id===F.pcp)?F.pcp:'',ps=F.pcs||'';
     const ss='font-size:16px;padding:11px 12px;border:2px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink)';
     let rows=[];
@@ -3382,7 +3399,7 @@ function viewPers(){
     <select id="pcpers" aria-label="Personnel name" style="${ss}"><option value="">All personnel</option>${[...S.personnel].sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(x=>`<option value="${esc(x.id)}" ${x.id===pp?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
     <select id="pcstat" aria-label="Certificate status" style="${ss}"><option value="">All statuses</option><option value="valid" ${ps==='valid'?'selected':''}>Valid certificate</option><option value="out" ${ps==='out'?'selected':''}>Outstanding certificate</option><option value="exp" ${ps==='exp'?'selected':''}>Expired certificate</option></select></div>
     ${!names.length?'<div class="panel"><div class="empty">No certificates have been added yet. Use tab 3.</div></div>':`<div class="hint">${rows.length} shown · ${rows.length-outN} on file · ${outN} outstanding.</div>
-    <div class="tablewrap"><table class="eqtable"><thead><tr><th>Name of certificate</th><th>Name of personnel</th><th>Employee ID #</th><th>Role</th><th>Issued</th><th>Valid until</th><th>Status</th><th>PDF</th></tr></thead><tbody>${rows.length?rows.map(({p,n,c,st})=>!c?`<tr><td>${esc(n)}</td><td><b>${esc(p.name||'—')}</b></td><td>${esc(p.empId||'—')}</td><td>${esc(p.role||'—')}</td><td>—</td><td>—</td><td><span class="chip bad">Outstanding</span></td><td>—</td></tr>`:`<tr><td>${esc(n)}</td><td><b>${esc(p.name||'—')}</b></td><td>${esc(p.empId||'—')}</td><td>${esc(p.role||'—')}</td><td>${c.issued?fd(c.issued):'—'}</td><td>${c.expires?`<span class="${st.k==='exp'?'flash':''}">${fd(c.expires)}</span>`:'No expiry date'}</td><td><span class="chip ${st.cls}">${esc(st.t)}</span></td><td>${c.file?`<button type="button" class="btn sm ghost" data-act="pcertpdf" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">View PDF</button>`:'—'}</td></tr>`).join(''):'<tr><td colspan="8" class="empty">Nothing matches those filters.</td></tr>'}</tbody></table></div>`}`;
+    <div class="tablewrap"><table class="eqtable"><thead><tr><th>Name of certificate</th><th>Name of personnel</th><th>Employee ID #</th><th>Role</th><th>Issued</th><th>Valid until</th><th>Status</th><th>PDF</th><th class="noprint">Edit</th></tr></thead><tbody>${rows.length?rows.map(({p,n,c,st})=>!c?`<tr><td>${esc(n)}</td><td><b>${esc(p.name||'—')}</b></td><td>${esc(p.empId||'—')}</td><td>${esc(p.role||'—')}</td><td>—</td><td>—</td><td><span class="chip bad">Outstanding</span></td><td>—</td><td class="noprint"><button type="button" class="btn sm ghost" data-act="pcertedit" data-pid="${esc(p.id)}" data-name="${esc(n)}">＋ Add</button></td></tr>`:`<tr><td>${esc(n)}</td><td><b>${esc(p.name||'—')}</b></td><td>${esc(p.empId||'—')}</td><td>${esc(p.role||'—')}</td><td>${c.issued?fd(c.issued):'—'}</td><td>${c.expires?`<span class="${st.k==='exp'?'flash':''}">${fd(c.expires)}</span>`:'No expiry date'}</td><td><span class="chip ${st.cls}">${esc(st.t)}</span></td><td>${c.file?`<button type="button" class="btn sm ghost" data-act="pcertpdf" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">View PDF</button>`:'—'}</td><td class="noprint"><button type="button" class="btn sm" data-act="pcertedit" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">✎ Edit</button></td></tr>`).join(''):'<tr><td colspan="9" class="empty">Nothing matches those filters.</td></tr>'}</tbody></table></div>`}`;
   } else if(cer){
     const ps=[...S.personnel].sort((a,b)=>(a.name||'').localeCompare(b.name||'')),p=S.personnel.find(x=>x.id===view.id);
     body=ps.length?`<form class="form" id="frm" autocomplete="off"><h3>Add certifications</h3>${sel('pc_who','Person',[['','— choose a person —'],...ps.map(x=>[x.id,x.name+(x.empId?' · '+x.empId:'')])],view.id||'')}<div class="f"><span>Certificates</span><div id="pcerts" class="stack"></div><div><button type="button" class="btn" data-act="pcertadd">+ Add certificate</button></div></div><div class="actions"><button class="btn pri" type="submit">Save certificates</button><button class="btn ghost" type="button" data-act="pers">Cancel</button></div></form>`:'<div class="panel"><div class="empty">Add a person first (tab 2), then add their certifications here.</div></div>';
@@ -3402,7 +3419,7 @@ function viewPers(){
     ${p?`<div class="f"><span>Certificates (edit, replace a PDF or remove · add more in tab 3)</span>${(v.certs||[]).length?`<div id="pcerts" class="stack">${v.certs.map(c=>`<div class="pcw" data-cid="${esc(c.id)}">${pcRow(certN++,c)}${c.file?`<div class="hint"><button type="button" class="btn sm ghost" data-act="pcertpdf" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">View current PDF</button></div>`:''}</div>`).join('')}</div>`:'<div class="hint">No certificates yet. Use tab 3 to add them.</div>'}</div>`:`<div class="hint">Certifications are added in tab 3 · Add certifications.</div>`}
     <div class="actions"><button class="btn pri" type="submit">Save</button><button class="btn ghost" type="button" data-act="pers">Cancel</button>${p?`<button class="btn danger" type="button" data-act="persdel">${confirmDel?'Click again to delete':'Delete'}</button>`:''}</div></form>`;
   }
-  return `<div class="noprint" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" type="button" data-act="print" aria-label="Print this page">🖨 Print</button></div><h2>Rental Personnel</h2><div class="hint printonly">Printed ${fd(today())}</div><div class="noprint">${tabs}${persCnts()}</div>${body}`;
+  return `${vc?`<div class="noprint" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" type="button" data-act="print" aria-label="Print this page">🖨 Print</button></div>`:''}<h2>Rental Personnel</h2><div class="hint printonly">${vc?esc(persPrintName())+' · ':''}Printed ${fd(today())}</div><div class="noprint">${tabs}${persCnts()}</div>${body}`;
 }
 async function savePersCerts(f){
   const id=val(f,'pc_who'),p=S.personnel.find(x=>x.id===id);if(!p)return toast('Choose a person.');
@@ -3419,6 +3436,21 @@ async function savePersCerts(f){
   }
   if(!added&&!upd)return toast('Add at least one certificate.');
   if(await put('personnel',id,{...rowData(p),certs})){toast((added?added+' added':'')+(added&&upd?' · ':'')+(upd?upd+' updated':''));go('pers')}
+}
+async function savePersCert(f){
+  const p=S.personnel.find(x=>x.id===view.id);if(!p)return toast('That person is no longer on file.');
+  const certs=[...(p.certs||[])],ix=view.cid?certs.findIndex(c=>c.id===view.cid):-1;
+  if(view.cid&&ix<0)return toast('That certificate is no longer on file.');
+  const row=document.querySelector('#pcerts .cert-row'),i=row.dataset.i,r=readCert(f,i);if(r.err)return toast(r.err);
+  const label=String(r.label||'').trim();if(!label)return toast('Enter the certification name.');
+  if(certs.some((c,k)=>k!==ix&&certName(c).trim().toLowerCase()===label.toLowerCase())&&!confirm(p.name+' already has another certificate named "'+label+'".\n\nSave anyway?'))return;
+  const prev=ix>=0?certs[ix]:null,cid=prev?prev.id:'C'+Date.now()+'-'+i;
+  const c={...(prev||{}),id:cid,type:'Other',label,issued:r.issued,validity:r.validity,vunit:r.vunit,expires:r.expires,file:prev?prev.file||null:null};
+  /* keep a typed-in expiry date on older records that have no validity period */
+  if(prev&&!r.validity&&!prev.validity&&r.issued===(prev.issued||''))c.expires=prev.expires||'';
+  if(r.file){try{await IDB.put('pcert/'+p.id+'/'+cid,r.file)}catch(x){return toast('Could not store the PDF in this browser.')}c.file={name:r.file.name,size:r.file.size}}
+  if(ix>=0)certs[ix]=c;else certs.push(c);
+  if(await put('personnel',p.id,{...rowData(p),certs})){toast('Certificate saved');go('perscerts')}
 }
 async function savePers(f){
   const name=val(f,'p_name');if(!name)return toast('Enter the full name.');
@@ -3831,7 +3863,7 @@ function viewLaing(){
   setTimeout(()=>{const f=document.getElementById('laingframe');if(f&&!f.dataset.ready){f.dataset.ready='1';f.addEventListener('load',pushLaing);f.srcdoc=new TextDecoder().decode(Uint8Array.from(atob(LAING_B64),c=>c.charCodeAt(0)))}},0);
   return `<h2>Laing Certification</h2><div class="laingwrap"><iframe id="laingframe" title="Laing Certification register"></iframe></div>`;
 }
-const FORMS=new Set(['histedit','histall','fr','fredit','restart','laing','foform','persform','perscert','perscerts','sell','add','edit','status','demob','install','skidform','ticket','ticketnew','down','cert']);
+const FORMS=new Set(['histedit','histall','fr','fredit','restart','laing','foform','persform','perscert','perscerts','pcertedit','sell','add','edit','status','demob','install','skidform','ticket','ticketnew','down','cert']);
 /* Keeps the page title, tabs, counters and filters at the top of the page while the rest scrolls (the header bar is already sticky). */
 function freezeTop(){
   const hd=document.querySelector('header.top');if(hd)document.documentElement.style.setProperty('--hdrh',hd.offsetHeight+'px');
@@ -3860,7 +3892,7 @@ addEventListener('resize',()=>{const hd=document.querySelector('header.top');if(
 function render(){
   if(!booted||(db&&Object.keys(seen).length<COLS.length)){$('#app').innerHTML='<div class="panel"><div class="empty">Loading your records…</div></div>';return}
   const n=view.n;
-  const body={home:viewHome,list:viewList,open:viewDetail,add:viewAdd,edit:viewAdd,added:viewAdded,status:viewStatus,demob:viewDemob,skids:viewSkids,skidform:viewSkidForm,install:viewInstall,tickets:viewTickets,ticket:viewTicketForm,ticketnew:viewTicketForm,due:viewDue,storage:viewStorage,down:viewDown,restart:viewRestart,fr:viewFr,fredit:viewFrEdit,histedit:viewHistEdit,histall:viewHistAll,cert:viewCert,certsdue:viewCerts,sell:viewSell,sales:viewSales,mr:viewMr,pers:viewPers,persform:viewPers,perscert:viewPers,perscerts:viewPers,persleave:viewPersLeave,persmax:viewPersMax,persall:viewPersAll,fo:viewFo,foform:viewFo,laing:viewLaing,soon:()=>`<h2>${esc(view.t||'')}</h2><div class="panel"><div class="empty">This section is not built in the tracker yet.</div></div>`}[n]();
+  const body={home:viewHome,list:viewList,open:viewDetail,add:viewAdd,edit:viewAdd,added:viewAdded,status:viewStatus,demob:viewDemob,skids:viewSkids,skidform:viewSkidForm,install:viewInstall,tickets:viewTickets,ticket:viewTicketForm,ticketnew:viewTicketForm,due:viewDue,storage:viewStorage,down:viewDown,restart:viewRestart,fr:viewFr,fredit:viewFrEdit,histedit:viewHistEdit,histall:viewHistAll,cert:viewCert,certsdue:viewCerts,sell:viewSell,sales:viewSales,mr:viewMr,pers:viewPers,persform:viewPers,perscert:viewPers,perscerts:viewPers,pcertedit:viewPers,persleave:viewPersLeave,persmax:viewPersMax,persall:viewPersAll,fo:viewFo,foform:viewFo,laing:viewLaing,soon:()=>`<h2>${esc(view.t||'')}</h2><div class="panel"><div class="empty">This section is not built in the tracker yet.</div></div>`}[n]();
   $('#app').innerHTML=(['home','laing'].includes(n)||/class="lc"/.test(body))?body:'<div class="lcv">'+body+'</div>';
   const act=S.equipment.filter(e=>!gone(e)).length;
   $('#sub').textContent=act?`${act} unit${act===1?'':'s'} · ${S.skids.filter(k=>!k.retired).length} skid${S.skids.length===1?'':'s'}`:'';if(typeof SRV!=='undefined'&&SRV.on)$('#sub').textContent+=(act?' · ':'')+'Auto-save on';
@@ -3953,6 +3985,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='plyear'){F.plY=+b.dataset.y;render()}
   else if(a==='plmaxsave'){await savePersMax()}
   else if(a==='perscerts'){go('perscerts')}
+  else if(a==='pcertedit'){go('pcertedit',{id:b.dataset.pid,cid:id||undefined,name:b.dataset.name||''})}
   else if(a==='perscert'){go('perscert',{id:id||undefined})}
   else if(a==='pcertadd'){$('#pcerts').insertAdjacentHTML('beforeend',pcRow(certN++))}
   else if(a==='pcertpdf'){const p=S.personnel.find(x=>x.id===b.dataset.pid),c=p&&(p.certs||[]).find(x=>x.id===id);await showPdf('pcert/'+b.dataset.pid+'/'+id,c&&c.file?c.file.name:'certificate.pdf')}
@@ -3972,7 +4005,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='open') go('open',{id});
   else if(a==='skids') go('skids');
   else if(a==='tickets') go('tickets');
-  else if(a==='print') window.print();
+  else if(a==='print') printPage();
   else if(a==='printjc'){
     wlSync();const f=$('#frm'),t0=tk(view.id)||{},e=eq(t0.equip)||{};
     const g=(n,k)=>f&&f.elements[n]?val(f,n):(t0[k||n]??'');
@@ -4478,6 +4511,7 @@ async function submit(f){
   else if(n==='persform'){await savePers(f)}
   else if(n==='foform'){await saveFo(f)}
   else if(n==='perscert'){await savePersCerts(f)}
+  else if(n==='pcertedit'){await savePersCert(f)}
   else if(n==='mr'){
     const no=await saveMr(f,true);if(!no)return;
     let ok=false;

@@ -3260,6 +3260,12 @@ function printPage(){
   if(n){document.title=n;addEventListener('afterprint',()=>{document.title=t0},{once:true})}
   window.print();
 }
+/* Add certifications tab: the chosen person's certificates, each with its own Edit button. */
+function pcHave(id){
+  const p=S.personnel.find(x=>x.id===id);if(!p)return '';
+  const cs=[...(p.certs||[])].sort((a,b)=>certName(a).localeCompare(certName(b)));
+  return `<div class="f"><span>Certificates already on file (${cs.length})</span>${cs.length?`<div class="tablewrap"><table class="eqtable"><thead><tr><th>Certificate</th><th>Issued</th><th>Valid until</th><th>Status</th><th>PDF</th><th>Edit</th></tr></thead><tbody>${cs.map(c=>{const t=certStatus(c);return `<tr><td><b>${esc(certName(c))}</b></td><td>${c.issued?fd(c.issued):'—'}</td><td>${c.expires?fd(c.expires):'No expiry date'}</td><td><span class="chip ${t.cls}">${esc(t.t)}</span></td><td>${c.file?`<button type="button" class="btn sm ghost" data-act="pcertpdf" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">View PDF</button>`:'—'}</td><td><button type="button" class="btn sm" data-act="pcertedit" data-pid="${esc(p.id)}" data-id="${esc(c.id)}" data-back="add">✎ Edit</button></td></tr>`}).join('')}</tbody></table></div>`:'<div class="hint">No certificates on file for this person yet.</div>'}</div>`;
+}
 function viewPersLeave(){
   const adm=AUTH.isAdmin(),mine=myPerson(),nav=AUTH.allowView('pers');
   const p=adm?(S.personnel.find(x=>x.id===view.id)||null):mine;
@@ -3383,11 +3389,11 @@ async function savePersMax(){
 }
 function viewPers(){
   const add=view.n==='persform',cer=view.n==='perscert',vc=view.n==='perscerts',one=view.n==='pcertedit';
-  const tabs=persTabs(add?'add':cer?'cer':vc||one?'vc':'view');
+  const tabs=persTabs(add?'add':cer||(one&&view.back==='add')?'cer':vc||one?'vc':'view');
   let body='';
   if(one){
     const p=S.personnel.find(x=>x.id===view.id),c=p&&view.cid?(p.certs||[]).find(x=>x.id===view.cid):null;
-    body=!p||(view.cid&&!c)?'<div class="panel"><div class="empty">That certificate is no longer on file.</div></div>':`<form class="form" id="frm" autocomplete="off"><h3>${c?'Edit':'Add'} certificate · ${esc(p.name||'—')}</h3><div id="pcerts" class="stack">${pcRow(certN++,c||{type:'Other',label:view.name||''}).replace(/<div><button[^>]*data-act="certrm"[^]*?<\/button><\/div>/,'')}</div>${c&&c.file?`<div class="hint"><button type="button" class="btn sm ghost" data-act="pcertpdf" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">View current PDF</button></div>`:''}<div class="actions"><button class="btn pri" type="submit">Save certificate</button><button class="btn ghost" type="button" data-act="perscerts">Cancel</button></div></form>`;
+    body=!p||(view.cid&&!c)?'<div class="panel"><div class="empty">That certificate is no longer on file.</div></div>':`<form class="form" id="frm" autocomplete="off"><h3>${c?'Edit':'Add'} certificate · ${esc(p.name||'—')}</h3><div id="pcerts" class="stack">${pcRow(certN++,c||{type:'Other',label:view.name||''}).replace(/<div><button[^>]*data-act="certrm"[^]*?<\/button><\/div>/,'')}</div>${c&&c.file?`<div class="hint"><button type="button" class="btn sm ghost" data-act="pcertpdf" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">View current PDF</button></div>`:''}<div class="actions"><button class="btn pri" type="submit">Save certificate</button><button class="btn ghost" type="button" data-act="${view.back==='add'?'perscert':'perscerts'}" data-id="${view.back==='add'?esc(p.id):''}">Cancel</button></div></form>`;
   } else if(vc){
     const names=pCertNames(),sel0=names.includes(F.pcn)?F.pcn:'',pp=S.personnel.some(x=>x.id===F.pcp)?F.pcp:'',ps=F.pcs||'';
     const ss='font-size:16px;padding:11px 12px;border:2px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink)';
@@ -3402,7 +3408,7 @@ function viewPers(){
     <div class="tablewrap"><table class="eqtable"><thead><tr><th>Name of certificate</th><th>Name of personnel</th><th>Employee ID #</th><th>Role</th><th>Issued</th><th>Valid until</th><th>Status</th><th>PDF</th><th class="noprint">Edit</th></tr></thead><tbody>${rows.length?rows.map(({p,n,c,st})=>!c?`<tr><td>${esc(n)}</td><td><b>${esc(p.name||'—')}</b></td><td>${esc(p.empId||'—')}</td><td>${esc(p.role||'—')}</td><td>—</td><td>—</td><td><span class="chip bad">Outstanding</span></td><td>—</td><td class="noprint"><button type="button" class="btn sm ghost" data-act="pcertedit" data-pid="${esc(p.id)}" data-name="${esc(n)}">＋ Add</button></td></tr>`:`<tr><td>${esc(n)}</td><td><b>${esc(p.name||'—')}</b></td><td>${esc(p.empId||'—')}</td><td>${esc(p.role||'—')}</td><td>${c.issued?fd(c.issued):'—'}</td><td>${c.expires?`<span class="${st.k==='exp'?'flash':''}">${fd(c.expires)}</span>`:'No expiry date'}</td><td><span class="chip ${st.cls}">${esc(st.t)}</span></td><td>${c.file?`<button type="button" class="btn sm ghost" data-act="pcertpdf" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">View PDF</button>`:'—'}</td><td class="noprint"><button type="button" class="btn sm" data-act="pcertedit" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">✎ Edit</button></td></tr>`).join(''):'<tr><td colspan="9" class="empty">Nothing matches those filters.</td></tr>'}</tbody></table></div>`}`;
   } else if(cer){
     const ps=[...S.personnel].sort((a,b)=>(a.name||'').localeCompare(b.name||'')),p=S.personnel.find(x=>x.id===view.id);
-    body=ps.length?`<form class="form" id="frm" autocomplete="off"><h3>Add certifications</h3>${sel('pc_who','Person',[['','— choose a person —'],...ps.map(x=>[x.id,x.name+(x.empId?' · '+x.empId:'')])],view.id||'')}<div class="f"><span>Certificates</span><div id="pcerts" class="stack"></div><div><button type="button" class="btn" data-act="pcertadd">+ Add certificate</button></div></div><div class="actions"><button class="btn pri" type="submit">Save certificates</button><button class="btn ghost" type="button" data-act="pers">Cancel</button></div></form>`:'<div class="panel"><div class="empty">Add a person first (tab 2), then add their certifications here.</div></div>';
+    body=ps.length?`<form class="form" id="frm" autocomplete="off"><h3>Add certifications</h3>${sel('pc_who','Person',[['','— choose a person —'],...ps.map(x=>[x.id,x.name+(x.empId?' · '+x.empId:'')])],view.id||'')}<div id="pc_have">${pcHave(view.id)}</div><div class="f"><span>Add new certificates</span><div id="pcerts" class="stack"></div><div><button type="button" class="btn" data-act="pcertadd">+ Add certificate</button></div></div><div class="actions"><button class="btn pri" type="submit">Save certificates</button><button class="btn ghost" type="button" data-act="pers">Cancel</button></div></form>`:'<div class="panel"><div class="empty">Add a person first (tab 2), then add their certifications here.</div></div>';
   } else if(!add){
     const q=(F.pq||'').toLowerCase(),pf=F.pf||'';
     const all=[...S.personnel].sort((a,b)=>(a.name||'').localeCompare(b.name||''));
@@ -3450,7 +3456,7 @@ async function savePersCert(f){
   if(prev&&!r.validity&&!prev.validity&&r.issued===(prev.issued||''))c.expires=prev.expires||'';
   if(r.file){try{await IDB.put('pcert/'+p.id+'/'+cid,r.file)}catch(x){return toast('Could not store the PDF in this browser.')}c.file={name:r.file.name,size:r.file.size}}
   if(ix>=0)certs[ix]=c;else certs.push(c);
-  if(await put('personnel',p.id,{...rowData(p),certs})){toast('Certificate saved');go('perscerts')}
+  if(await put('personnel',p.id,{...rowData(p),certs})){toast('Certificate saved');view.back==='add'?go('perscert',{id:p.id}):go('perscerts')}
 }
 async function savePers(f){
   const name=val(f,'p_name');if(!name)return toast('Enter the full name.');
@@ -3985,7 +3991,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='plyear'){F.plY=+b.dataset.y;render()}
   else if(a==='plmaxsave'){await savePersMax()}
   else if(a==='perscerts'){go('perscerts')}
-  else if(a==='pcertedit'){go('pcertedit',{id:b.dataset.pid,cid:id||undefined,name:b.dataset.name||''})}
+  else if(a==='pcertedit'){if(view.n==='perscert'&&document.querySelector('#pcerts .cert-row')&&!confirm('The new certificate you started has not been saved and will be cleared.\n\nContinue to Edit?'))return;go('pcertedit',{id:b.dataset.pid,cid:id||undefined,name:b.dataset.name||'',back:b.dataset.back||''})}
   else if(a==='perscert'){go('perscert',{id:id||undefined})}
   else if(a==='pcertadd'){$('#pcerts').insertAdjacentHTML('beforeend',pcRow(certN++))}
   else if(a==='pcertpdf'){const p=S.personnel.find(x=>x.id===b.dataset.pid),c=p&&(p.certs||[]).find(x=>x.id===id);await showPdf('pcert/'+b.dataset.pid+'/'+id,c&&c.file?c.file.name:'certificate.pdf')}
@@ -4620,6 +4626,7 @@ document.addEventListener('change',ev=>{
   else if(t.id==='fStatus'){F.status=t.value;F.client='';render()}
   else if(t.id==='fClient'){F.client=t.value;render()}
   else if(t.id==='pf'){F.pf=t.value;render()}
+  else if(t.id==='pc_who'){view.id=t.value||undefined;$('#pc_have').innerHTML=pcHave(t.value);AUTH.apply()}
   else if(t.id==='pcsel'){F.pcn=t.value;render()}
   else if(t.id==='fo_kind'){const o=t.value===FO[1][0],x=document.getElementById('fo_os'),b2=document.getElementById('fo_sp');if(x)x.hidden=!o;if(b2)b2.hidden=!o;osPrefill();osMirror()}
   else if(t.id==='fo_eq'){osPrefill();osMirror()}

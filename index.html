@@ -213,6 +213,7 @@ body.print-os{background:#fff!important;padding:0!important}
 .mrhead{display:flex;gap:14px;align-items:center;font-size:13px;line-height:1.35;position:relative}.mrhead img{width:150px;height:auto}.mrhead .ref{position:absolute;right:0;top:0;font-size:11px;color:var(--muted)}
 .mrtitle{background:#ffed00;color:#111;text-align:center;font-weight:800;letter-spacing:.04em;padding:5px;border:1px solid #111}
 .mrgrid{display:grid;gap:6px}.g6{grid-template-columns:1.1fr .9fr 1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:1fr 1fr 1fr 1.3fr}.sigbox{flex:1 1 100%;min-height:34px;border-bottom:1px solid var(--ink);font-size:11.5px;font-weight:700;margin-top:4px}
+.wlt{width:100%;box-sizing:border-box;font:inherit;font-size:14px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;field-sizing:content;min-height:2.6em;resize:none}
 .descta{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:6px;border:0;background:var(--surface);color:var(--ink);resize:vertical;field-sizing:content;min-height:30px}.g2{grid-template-columns:repeat(2,1fr)}
 .mrsign{display:flex;gap:6px;flex-wrap:wrap}.mrsign .mc{flex:1 1 120px}
 .mc{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:12px;font-weight:700}.mc span{font-size:11.5px}.mc.wide{width:100%}
@@ -652,7 +653,7 @@ function fileList(k,t){
   const ex=((t&&t.files)||{})[k]||[];
   const rows=ex.filter(x=>!rem.has(x.key)).map(x=>`<div class="unit"><span>${esc(x.name)} <span class="sub" style="display:inline">${kb(x.size)}</span></span><span class="noprint"><button type="button" class="btn sm" data-act="pdfview" data-key="${esc(x.key)}" data-name="${esc(x.name)}">View</button> <button type="button" class="btn sm danger" data-act="pdfrem" data-key="${esc(x.key)}" data-slot="${k}">Remove</button></span></div>`);
   pend[k].forEach(f=>rows.push(`<div class="unit"><span>${esc(f.name)} <span class="sub" style="display:inline">${kb(f.size)}</span></span><span class="sub noprint">uploads when you save</span></div>`));
-  return rows.length?rows.join(''):'<span class="hint">No PDF attached.</span>';
+  return rows.length?rows.join(''):'<span class="hint">No file attached (PDF or picture).</span>';
 }
 const refreshFiles=k=>{const el=document.getElementById('fl_'+k);if(el)el.innerHTML=fileList(k,view.id?tk(view.id):null)};
 async function packFiles(){const out={};try{for(const k of await IDB.keys()){const b=await IDB.get(k);out[k]=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}}catch(e){}return out}
@@ -806,8 +807,9 @@ async function showPdf(key,name){
   try{
     const bl=await IDB.get(key);if(!bl)return toast('That file is not stored in this browser.');
     if(pdfCur&&pdfCur.url)URL.revokeObjectURL(pdfCur.url);
-    const url=URL.createObjectURL(bl.type==='application/pdf'?bl:new Blob([bl],{type:'application/pdf'}));
-    const fn=(String(name||'document').replace(/\.pdf$/i,'')||'document')+'.pdf';
+    const img=/^image\//.test(bl.type||'')||/\.(jpe?g|png|gif|webp|bmp)$/i.test(name||'');
+    const url=URL.createObjectURL(img?(/^image\//.test(bl.type||'')?bl:new Blob([bl],{type:'image/'+String(name).split('.').pop().toLowerCase().replace('jpg','jpeg')})):(bl.type==='application/pdf'?bl:new Blob([bl],{type:'application/pdf'})));
+    const fn=img?(String(name||'picture')):((String(name||'document').replace(/\.pdf$/i,'')||'document')+'.pdf');
     pdfCur={url,blob:bl,name:fn};
     $('#pdfname').textContent=fn;$('#pdfframe').src=url;$('#pdfnew').href=url;
     if(!$('#pdfdlg').open)$('#pdfdlg').showModal();
@@ -906,7 +908,9 @@ function seqPick(k,txt){txt=String(txt||'').trim();if(!txt)return {id:''};const 
   seqNote(k,d);return {id}}
 const seqField=(k,nm)=>`<label class="f"><span>${SEQ[k].name} number (optional)</span><input name="${nm}" autocomplete="off" placeholder="Automatic: ${esc(seqAuto(k))}"></label><div class="hint">Leave blank for the automatic number, or type your own (for example 150 or ${esc(seqId(k,150))}). The next numbers continue from it.</div>`;
 const nextTid=()=>seqAuto('JC'),nextFr=()=>seqAuto('FR'),nextMr=()=>seqAuto('MR');
-function jcNum(id){id=String(id||'');let x=/^JC(\d{2})-(\d+)$/i.exec(id);if(x)return 'JC'+x[1]+'-'+x[2].padStart(4,'0');x=/^JC-(\d{4})-(\d+)$/i.exec(id);if(x)return 'JC'+x[1].slice(2)+'-'+x[2].padStart(4,'0');return 'JC26-'+id.replace(/\D/g,'').padStart(4,'0')}
+const jcPad=(yy,d)=>(d.length>4&&d.startsWith(yy)?d.slice(2):d).replace(/^0+(?=\d{5,})/,'').padStart(4,'0');
+const jcDisp=id=>/^JC/i.test(String(id||''))?jcNum(id):String(id||'');
+function jcNum(id){id=String(id||'');let x=/^JC(\d{2})-(\d+)$/i.exec(id);if(x)return 'JC'+x[1]+'-'+jcPad(x[1],x[2]);x=/^JC-(\d{4})-(\d+)$/i.exec(id);if(x)return 'JC'+x[1].slice(2)+'-'+jcPad(x[1].slice(2),x[2]);return 'JC26-'+id.replace(/\D/g,'').padStart(4,'0')}
 const lastSvc=(id,comp)=>S.tickets.filter(t=>t.equip===id&&t.status==='Closed'&&(t.component||'').includes(comp)).sort((a,b)=>(b.closed||b.opened||'').localeCompare(a.closed||a.opened||''))[0];
 function dueInfo(e){
   const out=[];
@@ -1992,7 +1996,7 @@ function jcWorkRows(text,fb){
     return {d:d||fb||'',t}}).filter(r=>r.t);
 }
 const jcFmtRows=a=>a.map(r=>r.length>1&&WL_ISO.test(r[0])?[fd(r[0]),...r.slice(1)]:r);
-const wlRow=(d,t)=>`<tr class="wlrow"><td><input type="date" class="wld" value="${esc(d||'')}"></td><td><textarea class="wlt" rows="2" placeholder="Work completed…">${esc(t||'')}</textarea></td><td class="noprint"><button type="button" class="btn sm ghost" data-act="wlrm" title="Remove this row">✕</button></td></tr>`;
+const wlRow=(d,t)=>`<tr class="wlrow"><td><input type="date" class="wld" value="${esc(d||'')}"></td><td><textarea class="wlt" rows="1" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'" placeholder="Work completed…">${esc(t||'')}</textarea></td><td class="noprint"><button type="button" class="btn sm ghost" data-act="wlrm" title="Remove this row">✕</button></td></tr>`;
 const wlBox=x=>{const rows=jcWorkRows(x.workLog,'');if(!rows.length)rows.push({d:'',t:''});
   return `<div class="f"><span>Date / Description of work completed</span>
   <div class="tablewrap"><table class="wl" style="width:100%;border-collapse:collapse"><thead><tr><th style="width:170px;text-align:left">DATE</th><th style="text-align:left">DESCRIPTION OF WORK COMPLETED</th><th class="noprint" style="width:44px"></th></tr></thead><tbody id="wl-body">${rows.map(r=>wlRow(r.d,r.t)).join('')}</tbody></table></div>
@@ -2110,7 +2114,7 @@ function viewDown(){
 function detailService(e){
   const d=dueInfo(e),tx=S.tickets.filter(t=>t.equip===e.id).sort((a,b)=>(b.opened||'').localeCompare(a.opened||''));
   return partsPanel(e)+(d.length?`<h2 style="font-size:24px">Service schedule</h2><div class="panel">${d.map(x=>`<div class="item" style="cursor:default"><span><b>${x.name||x.part}</b><small>${x.rule}</small></span><span class="mid">Next: ${esc(x.next)}<small>Last: ${esc(x.last)}</small></span>${dueChip(x)}</div>`).join('')}</div>`:'')+
-  `<h2 style="font-size:24px">Maintenance tickets</h2><div class="panel">${tx.length?tx.map(t=>`<button class="item" data-act="tkt" data-id="${esc(t.id)}"><span><b class="code">${esc(t.id)}</b><small>${esc(t.type)} · ${esc(t.level)}${t.component?' · '+esc(t.component):''}</small></span><span class="mid">${esc(t.desc||'')}<small>${fd(t.opened)}</small></span><span class="chip ${t.status==='Closed'?'ok':'info'}">${esc(t.status)}</span></button>`).join(''):'<div class="empty">No tickets for this unit.</div>'}</div>`;
+  `<h2 style="font-size:24px">Maintenance tickets</h2><div class="panel">${tx.length?tx.map(t=>`<button class="item" data-act="tkt" data-id="${esc(t.id)}"><span><b class="code">${esc(jcDisp(t.id))}</b><small>${esc(t.type)} · ${esc(t.level)}${t.component?' · '+esc(t.component):''}</small></span><span class="mid">${esc(t.desc||'')}<small>${fd(t.opened)}</small></span><span class="chip ${t.status==='Closed'?'ok':'info'}">${esc(t.status)}</span></button>`).join(''):'<div class="empty">No tickets for this unit.</div>'}</div>`;
 }
 function viewDetail(){
   const e=eq(view.id); if(!e) return `<button class="link back" data-act="list">‹ Equipment</button><div class="panel"><div class="empty">That item no longer exists.</div></div>`;
@@ -2632,7 +2636,7 @@ const viewSwitch=v=>`<label class="f noprint" style="max-width:340px"><span>Show
 function fullHistory(e){
   const R=[],add=(d,c,t,x)=>R.push({d:d||'',c,t,x:x||''});
   (e.history||[]).forEach(h=>add(h.d,'Unit record',histShow(h)));
-  S.tickets.filter(t=>t.equip===e.id).forEach(t=>{const nm=[t.type,t.level].filter(Boolean).join(' ');add(t.opened,'Job card','Opened '+t.id+(nm?' · '+nm:'')+(t.desc?' · '+t.desc:''),t.id);if(t.closed)add(t.closed,'Job card','Closed '+t.id+(t.hours?' · '+t.hours+' hrs':''),t.id)});
+  S.tickets.filter(t=>t.equip===e.id).forEach(t=>{const nm=[t.type,t.level].filter(Boolean).join(' ');add(t.opened,'Job card','Opened '+jcDisp(t.id)+(nm?' · '+nm:'')+(t.desc?' · '+t.desc:''),t.id);if(t.closed)add(t.closed,'Job card','Closed '+jcDisp(t.id)+(t.hours?' · '+t.hours+' hrs':''),t.id)});
   S.downtime.filter(x=>x.equip===e.id).forEach(x=>{const w=[x.customer,x.project].filter(Boolean).join(' / ');add(x.start,'Shutdown','Shutdown on site'+(w?' ('+w+')':'')+(x.reason?' · '+x.reason:'')+(x.failureReason?' · '+x.failureReason:''));if(x.end)add(x.end,'Shutdown','Restarted / released'+(x.outcome?' · '+x.outcome:'')+(x.corrective?' · '+x.corrective:''))});
   mrsFor(e).forEach(m=>add(m.date,'Material req.',(m.no||m.id)+' · '+(m.status||'')+(m.purpose?' · '+m.purpose:'')+(m.priority?' · '+m.priority+' priority':'')));
   (e.certs||[]).forEach(c=>add(c.issued,'Certificate',(c.label||c.type||'Certificate')+' issued'+(c.expires?' · expires '+fd(c.expires):'')));
@@ -2714,7 +2718,7 @@ function viewTicketForm(){
   const x=t||{type:'Preventive',level:'Level 1',component:defComp(e),opened:today(),status:'Open',checks:{}};
   const yn=[['','Not done'],'Yes','No','N/A'],isFuel=e.type==='Fuel Tanks',isDry=e.type==='Air Dryers';
   return `<div class="noprint" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><button class="link back" data-act="${isNew?'open':'tickets'}" data-id="${esc(e.id)}">‹ ${isNew?'Back':'Maintenance log'}</button>${isNew?'':'<button class="btn pri" data-act="printjc">View / print job card (PDF)</button>'}</div>
-  <h2>${isNew?'Log service / ticket':'Job card '+esc(view.id)}</h2><div class="hint printonly">Printed ${fd(today())}${t&&t.status?' · Status: '+esc(t.status):''}</div><div class="hint"><b>${esc(label(e))}</b> · ${idTag(e)}${e.hours?' · '+esc(e.hours)+' run hrs':''}</div>
+  <h2>${isNew?'Log service / ticket':'Job card '+esc(jcDisp(view.id))}</h2><div class="hint printonly">Printed ${fd(today())}${t&&t.status?' · Status: '+esc(t.status):''}</div><div class="hint"><b>${esc(label(e))}</b> · ${idTag(e)}${e.hours?' · '+esc(e.hours)+' run hrs':''}</div>
   <form class="form" id="frm" autocomplete="off">
     ${isNew?seqField('JC','jc_no'):''}
     <div class="two">${sel('ttype','Type',['Preventive','Corrective'],x.type)}${isFuel?sel('level','Service level (fixed for fuel tanks)',[['Level 2','Level 2 · medium (troubleshooting)']],'Level 2'):sel('level','Service level',[['Level 1','Level 1 · basic (oil & filters)'],['Level 2','Level 2 · medium (troubleshooting)'],['Level 3','Level 3 · difficult (overhaul)']],x.level)}</div>
@@ -2737,7 +2741,7 @@ function viewTicketForm(){
     ${isFuel?'':`<div class="hint"><b>Pre-mobilization / function tests</b> (all five must be Yes or N/A before the unit can go back to the field)</div>
     <div class="two">${CHECKS.map(([k,l])=>sel('c_'+k,l,yn,(x.checks||{})[k]||'')).join('')}</div>`}
     <div class="hint"><b>Attach PDFs</b> (test reports, certificates, documents). Up to 15 MB each. Saved in this browser.</div>
-    ${SLOTS.map(([k,l])=>`<div class="f"><span>${l}</span><div id="fl_${k}" class="stack" style="gap:6px">${fileList(k,t)}</div><input id="f_${k}" type="file" accept="application/pdf,.pdf" multiple class="noprint"></div>`).join('')}
+    ${SLOTS.map(([k,l])=>`<div class="f"><span>${l}</span><div id="fl_${k}" class="stack" style="gap:6px">${fileList(k,t)}</div><input id="f_${k}" type="file" accept="application/pdf,.pdf,image/*" multiple class="noprint"></div>`).join('')}
     ${fld('closed','Date closed','date',x.closed||today())}
     <label class="check"><input type="checkbox" name="closeTk" ${x.status==='Closed'?'checked':''}> Close this job card</label>
     <label class="check"><input type="checkbox" name="ret" ${isRepair(e.status)||isFuel?'checked':''}> ${e.sale?'Return unit to Sold when this ticket is closed (repair finished)':'Return unit to Available when this ticket is closed'}</label>
@@ -2760,7 +2764,7 @@ function jcSheet(d,e,tid){
   const money=v=>v===''||v==null||isNaN(v)?'':Number(v).toFixed(2);
   const logo=`<img class="lg" src="${JC_LOGO}" alt="Laing">`;
   const foot=n=>`<div class="ft"><img src="${JC_TOOLS}" alt=""><span>Page <b>${n}</b> of <b>2</b></span></div>`;
-  const wrows=Array.from({length:wr},(_,i)=>{const r=work[i]||[];const two=r.length>1;return `<tr style="height:${rh}mm"><td class="c1" style="height:${rh}mm">${two?E(r[0]):'&nbsp;'}</td><td style="height:${rh}mm">${E(two?r.slice(1).join(' | '):(r[0]||''))||'&nbsp;'}</td></tr>`}).join('');
+  const wrows=Array.from({length:wr},(_,i)=>{const r=work[i]||[];const two=r.length>1;return `<tr style="height:${rh}mm"><td class="c1" style="height:${rh}mm">${two?E(r[0]):'&nbsp;'}</td><td style="height:${rh}mm;white-space:normal;overflow-wrap:anywhere;font-size:inherit">${E(two?r.slice(1).join(' | '):(r[0]||''))||'&nbsp;'}</td></tr>`}).join('');
   const prows=Array.from({length:pn},(_,i)=>{const r=pr[i]||[];return `<tr>${[0,1,2,3,4,5,6].map(k=>`<td${k===4?'':' class="ct"'}>${E(r[k])}</td>`).join('')}</tr>`}).join('');
   const trows=Array.from({length:tm},(_,i)=>{const r=times[i]||[];return `<tr>${[0,1,2,3,4].map(k=>`<td${k===1||k===4?'':' class="ct"'}>${E(r[k])}</td>`).join('')}</tr>`}).join('');
   const rlines=Array.from({length:rl},(_,i)=>`<div class="rl">${E(recs[i])}</div>`).join('');
@@ -2851,7 +2855,7 @@ async function jcCanvases(d,e,tid){
   const lng=iso=>{if(!iso)return '';const dt=new Date(iso+'T00:00:00Z');return dt.toLocaleDateString('en-US',{weekday:'long',timeZone:'UTC'})+', '+dt.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})};
   let cut=0;
   // ---- page 1
-  {const {x,T,fit,wrap}=P1,num=String(tid||'').replace(/\D/g,'').padStart(4,'0');
+  {const {x,T,fit,wrap}=P1,num=jcNum(tid).replace(/^JC\d{2}-/,'');
    T(num,1442,258,40,true);
    fit(d.jcBy,468,258,640,32);
    x.lineWidth=3;const X=(a,b)=>{x.beginPath();x.moveTo(a,318);x.lineTo(b,339);x.moveTo(b,318);x.lineTo(a,339);x.stroke()};
@@ -2864,7 +2868,8 @@ async function jcCanvases(d,e,tid){
    fit(d.closed?fd(d.closed):'',405,792,440,32);fit(d.manHrs,1270,792,320,30);
    fit(d.supBy,768,830,820,32);
    const desc=[[d.type,d.level,d.component].filter(Boolean).join(' · '),d.desc].filter(Boolean).join('\n');
-   const dl=wrap(desc,1450,30,false),w=jcFmtRows(L(d.workLog));
+   const dl=wrap(desc,1450,30,false),w0=jcFmtRows(L(d.workLog)),w=[];
+   w0.forEach(r=>{const two=r.length>1;wrap(two?r.slice(1).join(' | '):r[0],1370,27,false).forEach((q,k)=>w.push({d:two&&!k?r[0]:'',s:q}))});
    // The description box grows with the text (nothing gets cut off); the work-completed table shrinks to make room.
    const LH=42,CAP0=5,RHMIN=30,TBOT=2274,MINR=Math.max(8,Math.min(w.length,20));
    let extra=Math.max(0,(dl.length-CAP0)*LH);const maxExtra=Math.max(0,TBOT-1485-MINR*RHMIN);
@@ -2872,7 +2877,7 @@ async function jcCanvases(d,e,tid){
    const cap=CAP0+extra/LH;if(dl.length>cap)cut++;
    dl.slice(0,cap).forEach((s,i)=>T(s,140,1128+i*LH,30,false));
    let top=1485,rh=39.45,nR=20;
-   if(extra>0){
+   if(extra>0||w.length>20){
      const hy=1445+extra;top=hy+40;
      nR=Math.max(1,Math.min(Math.max(w.length,Math.floor((TBOT-top)/39.45)),Math.floor((TBOT-top)/RHMIN)));rh=(TBOT-top)/nR;
      x.fillStyle='#fff';x.fillRect(60,1070,1580,TBOT-1070+12);x.fillStyle='#000';x.strokeStyle='#000';
@@ -2885,10 +2890,10 @@ async function jcCanvases(d,e,tid){
      for(let i=1;i<nR;i++){x.moveTo(74,top+i*rh);x.lineTo(1625,top+i*rh)}x.stroke();
      [['DATE',150],['DESCRIPTION OF WORK COMPLETED',926]].forEach(([t,cx])=>{T(t,cx,hy+29,31,true,'center');const tw=x.measureText(t).width;x.fillRect(cx-tw/2,hy+33,tw,2)})}
    if(w.length>nR)cut++;
-   const wsz=extra>0?Math.min(27,Math.round(rh*0.68)):27;
-   w.slice(0,nR).forEach((r,i)=>{const y=top+i*rh+(extra>0?rh*0.74:29),two=r.length>1;
-     if(two)fit(r[0],150,y,140,Math.min(24,wsz),14,false,'center');
-     fit(two?r.slice(1).join(' | '):r[0],241,y,1370,wsz,14,false)})}
+   const wsz=Math.min(27,Math.round(rh*0.68));
+   w.slice(0,nR).forEach((r,i)=>{const y=top+i*rh+(extra>0||w.length>20?rh*0.74:29);
+     if(r.d)T(r.d,150,y,Math.min(24,wsz),false,'center');
+     T(r.s,241,y,wsz,false)})}
   // ---- page 2
   {const {x,T,fit,wrap}=P2;
    const rp=[455,494,534,573,613,652,692,731,771,810,849,889,928,968,1007,1047,1086,1126,1165,1204,1244,1283,1323,1362],cp=[55,228,355,503,700,1389,1517,1644];
@@ -4080,7 +4085,7 @@ document.addEventListener('click',async ev=>{
     await showPdf(b.dataset.key,b.dataset.name);
   }
   else if(a==='pdfdl'){
-    try{const bl=await IDB.get(b.dataset.key);if(!bl)return toast('That file is not stored in this browser.');await dl(String(b.dataset.name||'document').replace(/\.pdf$/i,'')+'.pdf',bl,'application/pdf')}catch(e){toast('Could not download the file.')}
+    try{const bl=await IDB.get(b.dataset.key);if(!bl)return toast('That file is not stored in this browser.');const nm=String(b.dataset.name||'document'),im=/^image\//.test(bl.type||'');await dl(im?nm:nm.replace(/\.pdf$/i,'')+'.pdf',bl,im?bl.type:'application/pdf')}catch(e){toast('Could not download the file.')}
   }
   else if(a==='pdfrem'){rem.add(b.dataset.key);refreshFiles(b.dataset.slot)}
   else if(a==='downnew') go('down',{eq:id});
@@ -4660,7 +4665,7 @@ document.addEventListener('change',ev=>{
   else if(t.type==='file'&&/^f_(load|docs)$/.test(t.id)){
     const k=t.id.slice(2);
     for(const f of t.files){
-      if(!(f.type==='application/pdf'||/\.pdf$/i.test(f.name))){toast(f.name+' is not a PDF.');continue}
+      if(!(f.type==='application/pdf'||/^image\//.test(f.type)||/\.(pdf|jpe?g|png|gif|webp|bmp|heic)$/i.test(f.name))){toast(f.name+' is not a PDF or a picture.');continue}
       if(f.size>15*1048576){toast(f.name+' is over 15 MB.');continue}
       pend[k].push(f);
     }

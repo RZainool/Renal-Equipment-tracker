@@ -426,8 +426,8 @@ const AUTH=(function(){
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   function load(){if(users)return users;try{const a=JSON.parse(lsg('rytUsers')||'null');if(Array.isArray(a)&&a.some(u=>u.r==='admin'))users=a}catch(e){}if(!users)users=DEFAULTS.map(d=>({n:d[0],r:d[1],h:hash(d[0],d[2])}));return users}
   const UF='rental-yard-users.json';let uAt=lsg('rytUsersAt')||'',synced=false;
-  const payload=()=>JSON.stringify({app:'rental-yard-users',updatedAt:uAt,users:users});
-  function save(){uAt=new Date().toISOString();lss('rytUsersAt',uAt);lss('rytUsers',JSON.stringify(users));push()}
+  const payload=()=>JSON.stringify({app:'rental-yard-users',updatedAt:uAt,users:users,staff:staffAcc});
+  function save(){uAt=new Date().toISOString();lss('rytUsersAt',uAt);lss('rytUsers',JSON.stringify(users));lss('rytStaff',JSON.stringify(staffAcc));push()}
   /* Shared user list: kept beside the tracker data in OneDrive (web page) and in the connected folder, so every device has the same sign-ins. */
   async function readShared(){const out=[];
     try{if(typeof MS!=='undefined'&&MS.ok&&msSigned()){const d=await msGetJson([UF]);out.push({src:'ms',d})}}catch(e){}
@@ -439,36 +439,76 @@ const AUTH=(function(){
   async function pull(){const r=await readShared();if(!r.length)return;synced=true;
     const valid=r.filter(x=>x.d&&x.d.app==='rental-yard-users'&&Array.isArray(x.d.users)&&x.d.users.some(u=>u.r==='admin')&&x.d.updatedAt);
     valid.sort((a,b)=>a.d.updatedAt<b.d.updatedAt?1:-1);const best=valid[0];
-    if(best&&best.d.updatedAt>uAt){users=best.d.users;uAt=best.d.updatedAt;lss('rytUsers',JSON.stringify(users));lss('rytUsersAt',uAt);revalidate();const ov=document.getElementById('authov');if(ov){ov.remove();showLogin()}}
+    if(best&&best.d.updatedAt>uAt){users=best.d.users;uAt=best.d.updatedAt;lss('rytUsers',JSON.stringify(users));lss('rytUsersAt',uAt);const was=JSON.stringify(staffAcc);staffAcc=best.d.staff||{};lss('rytStaff',JSON.stringify(staffAcc));revalidate();if(staff()&&was!==JSON.stringify(staffAcc)){try{go('home')}catch(e){}}const ov=document.getElementById('authov');if(ov){ov.remove();showLogin()}}
     else if((!best||best.d.updatedAt<uAt)&&role()==='admin'&&uAt)push()}
-  function revalidate(){if(!cur)return;let s=null;try{s=JSON.parse(ssg('rytSess')||'null')}catch(e){}const u=find(cur.n);
+  function revalidate(){if(!cur)return;let s=null;try{s=JSON.parse(ssg('rytSess')||'null')}catch(e){}const u=find(cur.n);if(!u&&cur.pers)return;
     if(!u||!s||u.h!==s.h){toast('Your sign-in was changed. Please sign in again.');signOut()}else if(u.r!==cur.r||JSON.stringify([u.p,u.a])!==cur.k){cur.r=u.r;cur.k=JSON.stringify([u.p,u.a]);try{render()}catch(e){}}}
   (function tick(){setTimeout(()=>{pull().catch(()=>{}).then(tick)},synced?60000:8000)})();
-  const find=n=>load().find(u=>u.n.toLowerCase()===String(n).trim().toLowerCase());
+  /* Personnel sign in as Operator with their Name and Employee ID as PIN. */
+  function persUsers(){let ps=[];try{ps=(typeof S!=='undefined'&&Array.isArray(S.personnel))?S.personnel:[]}catch(e){}const base=load(),seen=new Set(base.map(u=>u.n.toLowerCase())),out=[];
+    ps.forEach(p=>{const n=String(p&&p.name||'').trim(),id=String(p&&p.empId||'').trim();if(!n||!id||seen.has(n.toLowerCase()))return;seen.add(n.toLowerCase());out.push({n,r:'operator',h:hash(n,id.toLowerCase()),pers:true})});return out}
+  const all=()=>load().concat(persUsers());
+  const find=n=>all().find(u=>u.n.toLowerCase()===String(n).trim().toLowerCase());
   const role=()=>cur?cur.r:'';
+  /* Rental Personnel: any non-admin sign-in that belongs to a personnel record. They always get their own certificates and leave.
+     Open job cards (add work completed only) is on unless the Admin turns it off. Other sections are off unless the Admin gives View.
+     staffAcc = {personnel id:{tickets:'' to turn off, equip:'v', ...}} */
+  const STAFF_SECS=[['equip','Equipment & Assets'],['sales','Sales & Rentals'],['mrs','Material Requisitions'],['due','Service schedule'],['certs','Equipment certificates'],['storage','OneDrive storage']];
+  const STAFF_OWN=new Set('home pers perscerts perscert perslv myleave plnav pldayopen plmedview pcertadd pcertedit pcertpdf pdfview pdfdl print fsconnect fsreconnect jclreconnect mssignin mssignout msload fsload'.split(' '));
+  let staffAcc={};try{staffAcc=JSON.parse(lsg('rytStaff')||'{}')||{}}catch(e){}
+  const nm=x=>String(x||'').trim().toLowerCase();
+  const people=()=>{try{return Array.isArray(S.personnel)?S.personnel:[]}catch(e){return []}};
+  const recsFor=(n,auto)=>{const k=nm(n),ps=people();if(auto)return ps.filter(p=>nm(p.name)===k);const l=ps.filter(p=>nm(p.login)===k);return l.length?l:ps.filter(p=>!nm(p.login)&&nm(p.name)===k)};
+  const myRecs=()=>cur&&cur.r!=='admin'?recsFor(cur.n,cur.pers):[];
+  const staff=()=>!!cur&&cur.r!=='admin'&&(!!cur.pers||myRecs().length>0);
+  const grant=s=>{const r=myRecs()[0];if(!r)return false;const g=staffAcc[r.id]||{};return s==='tickets'||s==='equip'?g[s]!=='':g[s]==='v'};
+  const anyGrant=s=>[].concat(s||[]).some(x=>x!=='pers'&&x!=='tickets'&&grant(x));
+  function staffLv(s){if(!s)return typeof view!=='undefined'&&view&&view.n==='persleave'?'e':'v';if(s==='pers')return 'e';if(s==='tickets')return grant('tickets')?'e':null;return anyGrant(s)?'v':null}
+  function staffView(n,o){if(['home','pers','perscerts','perscert','pcertedit','persleave'].includes(n))return true;
+    if(n==='tickets')return grant('tickets');
+    if(n==='ticket'){const t=S.tickets.find(x=>x.id===(o.id||view.id));return grant('tickets')&&!!t&&t.status!=='Closed'}
+    if(!anyGrant(VIEW_SEC[n])||VIEWER_NO_VIEWS.has(n)||OPER_NO_VIEWS.has(n))return false;
+    if(n==='mr'&&o.tab==='add')return false;if(n==='sales'&&['rent','sell','saleedit','projedit'].includes(o.tab))return false;return true}
+  function staffAct(a,d){if(STAFF_OWN.has(a))return true;
+    if(['tickets','tkt','staffwl','staffjc','staffjcdl','wladd','wlrm'].includes(a))return grant('tickets');
+    if(a==='go')return staffView(d.v,{id:d.id});
+    if(a==='salestab')return grant('sales')&&staffView('sales',{tab:d.id});
+    if(a==='mrtab')return grant('mrs')&&staffView('mr',{tab:d.id});
+    if(ACT_SEC[a])return anyGrant(ACT_SEC[a]);
+    if(a==='laing')return grant('certs');
+    return !REMOVE_ACTS.has(a)&&VIEW_ACTS.has(a)&&anyGrant(curSec())}
+  /* Last check before saving: only own certificates (none removed), or new lines added to the end of an open job card's work log. */
+  function mayWrite(col,id,data){let old=null;try{old=S[col].find(x=>x.id===id)}catch(e){}if(!old||!data)return false;
+    const fields=col==='personnel'?['certs']:col==='tickets'?['workLog','files','checks']:null;if(!fields)return false;
+    for(const k of new Set([...Object.keys(old),...Object.keys(data)]))if(k!=='id'&&!fields.includes(k)&&JSON.stringify(old[k])!==JSON.stringify(data[k]))return false;
+    if(col==='personnel'){const ids=new Set((data.certs||[]).map(c=>c.id));return myRecs().some(r=>r.id===id)&&(old.certs||[]).every(c=>ids.has(c.id))}
+    const of=old.files||{},nf=data.files||{},kept=Object.keys({...of,...nf}).every(k=>['load','docs'].includes(k)&&(of[k]||[]).every((x,i)=>JSON.stringify(x)===JSON.stringify((nf[k]||[])[i])));
+    const oc=old.checks||{},nc=data.checks||{},marks=Object.keys({...oc,...nc}).every(k=>oc[k]===nc[k]||(['fn','load','fluids','safety','docs'].includes(k)&&['','Yes','No','N/A'].includes(nc[k])));
+    return grant('tickets')&&old.status!=='Closed'&&kept&&marks&&String(data.workLog||'').startsWith(String(old.workLog||''))}
   const rank=()=>RANK[role()]||0;
   /* Access per section: '' none, 'v' view + download, 'e' edit (add / change / remove). Stored as user.p = {section:level}. Older users (no p) keep the old rules. */
   const curSec=()=>{try{return typeof view!=='undefined'&&view?VIEW_SEC[view.n]:null}catch(e){return null}};
   const getP=u=>u&&u.p&&typeof u.p==='object'?u.p:null;
   const userLv=(u,s)=>{const p=getP(u);return p?(p[s]||''):(Array.isArray(u.a)?(u.a.includes(s)?'e':''):'e')};
-  function lvl(s){if(!cur)return null;if(cur.r==='admin')return 'e';const u=find(cur.n),base=cur.r==='viewer'?'v':'e';if(!s)return base;
+  function lvl(s){if(!cur)return null;if(cur.r==='admin')return 'e';if(staff())return staffLv(s);const u=find(cur.n),base=cur.r==='viewer'?'v':'e';if(!s)return base;
     const l=(Array.isArray(s)?s:[s]).map(x=>userLv(u||{},x)),v=l.includes('e')?'e':l.includes('v')?'v':null;return v&&base==='v'?'v':v}
   const secOK=s=>!s||lvl(s)!==null;
-  const erole=s=>cur.r==='admin'?'admin':(lvl(s)==='e'?cur.r:'viewer');
-  const canRemove=s=>!!cur&&(cur.r==='admin'||(cur.r==='operator'&&!!getP(find(cur.n))&&lvl(s)==='e'));
+  const erole=s=>cur.r==='admin'?'admin':(lvl(s)==='e'?(staff()?'operator':cur.r):'viewer');
+  const canRemove=s=>!!cur&&!staff()&&(cur.r==='admin'||(cur.r==='operator'&&!!getP(find(cur.n))&&lvl(s)==='e'));
   const LV=[['','No access'],['v','View + download'],['e','Edit (add / remove)']];
   const secSel=(get,cls,idx)=>SECS.map(s=>{const c=get(s[0]);return '<label>'+esc(s[1])+'<select class="'+cls+'" data-sec="'+s[0]+'"'+(idx!=null?' data-i="'+idx+'"':'')+'>'+LV.map(x=>'<option value="'+x[0]+'"'+(c===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></label>'}).join('');
-  function accessTable(){if(!cur)return '';if(cur.r==='admin')return '<div class="ok" style="margin:6px 0">Admin: full access to every section, including adding, changing and removing records and managing users.</div>';
+  const roleLabel=()=>staff()?'Rental Personnel':LABEL[cur.r];
+  function accessTable(){if(!cur)return '';if(staff()){const row=(a,b)=>'<tr><td>'+esc(a)+'</td><td>'+b+'</td></tr>';return '<table class="acc"><tr><th>Section</th><th>What you can do</th></tr>'+row('My certificates','Add and edit')+row('My leave','Log leave')+row('Maintenance log',grant('tickets')?'Open job cards: add work completed, mark the five checks, attach files, view and download':'No access')+STAFF_SECS.filter(x=>grant(x[0])).map(x=>row(x[1],'View + download')).join('')+'</table>'}if(cur.r==='admin')return '<div class="ok" style="margin:6px 0">Admin: full access to every section, including adding, changing and removing records and managing users.</div>';
     const chip=(t,bg)=>'<span style="display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:600;background:'+bg+'">'+t+'</span>';
     return '<table class="acc"><tr><th>Section</th><th>What you can do</th></tr>'+SECS.map(s=>{const l=lvl(s[0]);const c=l==='e'?chip(canRemove(s[0])?'Edit: add, change and remove':'Edit: add and change','rgba(27,122,58,.18)'):l==='v'?chip('View + download','rgba(30,115,232,.18)'):chip('No access','rgba(128,128,128,.2)');return '<tr><td>'+esc(s[1])+'</td><td>'+c+'</td></tr>'}).join('')+'</table>'}
-  function showAccess(){if(!cur)return;const d=dlg('<b style="font-size:18px">Welcome, '+esc(cur.n)+'</b><div style="color:var(--muted,#56616D);font-size:14px">Your access ('+LABEL[cur.r]+')</div>'+accessTable()+'<button class="go" type="button" id="accok">Continue</button>');d.querySelector('#accok').onclick=()=>d.close()}
-  function allowView(n,o){o=o||{};if(!cur)return false;if(role()==='admin')return true;
+  function showAccess(){if(!cur)return;const d=dlg('<b style="font-size:18px">Welcome, '+esc(cur.n)+'</b><div style="color:var(--muted,#56616D);font-size:14px">Your access ('+roleLabel()+')</div>'+accessTable()+'<button class="go" type="button" id="accok">Continue</button>');d.querySelector('#accok').onclick=()=>d.close()}
+  function allowView(n,o){o=o||{};if(!cur)return false;if(role()==='admin')return true;if(staff())return staffView(n,o);
     if(!secOK(VIEW_SEC[n]))return false;const r=erole(VIEW_SEC[n]);
     if(VIEWER_NO_VIEWS.has(n)&&r==='viewer')return false;
     if(OPER_NO_VIEWS.has(n)&&r!=='admin')return false;
     if(r==='viewer'){if(n==='mr'&&o.tab==='add')return false;if(n==='sales'&&['rent','sell','saleedit','projedit'].includes(o.tab))return false;if(n==='persform'&&!o.id)return false}
     return true}
-  function allowAct(a,b){if(!cur)return false;if(role()==='admin')return true;const d=(b&&b.dataset)||{};
+  function allowAct(a,b){if(!cur)return false;if(role()==='admin')return true;const d=(b&&b.dataset)||{};if(staff())return staffAct(a,d);
     if(ACT_SEC[a]&&!secOK(ACT_SEC[a]))return false;
     const sc=ACT_SEC[a]||curSec(),r=erole(sc);
     if(REMOVE_ACTS.has(a))return canRemove(sc);
@@ -479,31 +519,36 @@ const AUTH=(function(){
     return r==='operator'&&OPER_ACTS.has(a)}
   function style(){if(document.getElementById('authcss'))return;const s=document.createElement('style');s.id='authcss';s.textContent='#authov{position:fixed;inset:0;z-index:99999;background:var(--bg,#EDEFF1);display:flex;align-items:center;justify-content:center;padding:16px}#authov .card,.authdlg{background:var(--surface,#fff);color:var(--ink,#11181F);border:1px solid var(--line,#D3D8DD);border-radius:12px;padding:22px;box-sizing:border-box}#authov .card{width:100%;max-width:360px}#authov h2{margin:0 0 4px;font-size:22px}#authov label,.authdlg label{display:block;font-size:13px;margin:12px 0 4px;color:var(--muted,#56616D)}#authov input,#authov select,.authdlg input,.authdlg select{width:100%;box-sizing:border-box;font-size:17px;padding:10px;border:1px solid var(--line,#D3D8DD);border-radius:8px;background:var(--surface,#fff);color:var(--ink,#11181F)}#authov button.go,.authdlg button.go{margin-top:16px;width:100%;font-size:16px;font-weight:700;padding:12px;border:0;border-radius:8px;background:var(--accent,#FFC72C);color:var(--on-accent,#11181F);cursor:pointer}.authdlg{max-width:520px;width:94%}.authdlg table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}.authdlg td,.authdlg th{padding:6px 4px;border-bottom:1px solid var(--line,#D3D8DD);text-align:left}.authdlg td button{font-size:13px;padding:4px 8px;margin-right:4px;cursor:pointer}.authdlg .row{display:flex;gap:8px}.authdlg .row>*{flex:1}#autherr,.authdlg .err{color:#b3261e;font-size:14px;min-height:18px;margin-top:8px}.authdlg .ok{color:#1b7a3a;font-size:14px;margin-top:8px}.authdlg h3{margin:18px 0 0;font-size:16px}.authbtn{white-space:nowrap}.authdlg input[type=checkbox]{width:auto;padding:0;margin:0 6px 0 0;font-size:inherit}.authdlg .secs label{display:inline-flex;align-items:center;margin:3px 14px 3px 0;font-size:13px;color:var(--ink,#11181F)}.authdlg .secs{border-bottom:1px solid var(--line,#D3D8DD);padding:2px 4px 8px}.authdlg .secs b{display:block;font-size:12px;font-weight:600;color:var(--muted,#56616D);margin:4px 0 4px}.authdlg .secgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px}.authdlg .secgrid label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--ink,#11181F)}.authdlg .secgrid select{width:auto;max-width:150px;font-size:13px;padding:3px}@media(max-width:560px){.authdlg .secgrid{grid-template-columns:1fr}}'; document.head.appendChild(s)}
   function showLogin(){style();let ov=document.getElementById('authov');if(ov)return;ov=document.createElement('div');ov.id='authov';
-    ov.innerHTML='<form class="card" autocomplete="off"><h2>Sign in</h2><div style="color:var(--muted,#56616D);font-size:14px">Laing Rental Equipment Tracker</div><label for="authu">User</label><select id="authu">'+load().map(u=>'<option>'+esc(u.n)+'</option>').join('')+'</select><label for="authp">PIN</label><input id="authp" type="password" inputmode="numeric" autocomplete="off"><div id="autherr" role="alert"></div><button class="go" type="submit">Sign in</button><div style="margin-top:10px;font-size:12px;color:var(--muted,#56616D);text-align:center">Version with sign-in · 28 Nov 2026</div></form>';
-    document.body.appendChild(ov);const last=ssg('rytLastUser')||lsg('rytLastUser');if(last&&find(last))ov.querySelector('#authu').value=find(last).n;
+    ov.innerHTML='<form class="card" autocomplete="off"><h2>Sign in</h2><div style="color:var(--muted,#56616D);font-size:14px">Laing Rental Equipment Tracker</div><label for="authu">User</label><select id="authu">'+all().map(u=>'<option>'+esc(u.n)+'</option>').join('')+'</select><label for="authp">PIN</label><input id="authp" type="password" inputmode="numeric" autocomplete="off"><div id="autherr" role="alert"></div><button class="go" type="submit">Sign in</button><div style="margin-top:10px;font-size:12px;color:var(--muted,#56616D);text-align:center">Version with shared validity · 12 Dec 2026</div></form>';
+    document.body.appendChild(ov);{const sel=ov.querySelector('#authu');let cnt=all().length;const refresh=()=>{const l=all();if(l.length===cnt)return;cnt=l.length;const v=sel.value;sel.innerHTML=l.map(u=>'<option>'+esc(u.n)+'</option>').join('');if(find(v))sel.value=find(v).n};sel.addEventListener('focus',refresh);const iv=setInterval(()=>{if(!document.body.contains(ov))return clearInterval(iv);refresh()},1500)}const last=ssg('rytLastUser')||lsg('rytLastUser');if(last&&find(last))ov.querySelector('#authu').value=find(last).n;
     ov.querySelector('form').addEventListener('submit',ev=>{ev.preventDefault();const err=ov.querySelector('#autherr'),p=ov.querySelector('#authp');
       if(Date.now()<lockUntil){err.textContent='Too many tries. Wait '+Math.ceil((lockUntil-Date.now())/1000)+' seconds.';return}
-      const u=find(ov.querySelector('#authu').value);if(u&&u.h===hash(u.n,p.value.trim())){fails=0;signIn(u)}else{fails++;if(fails>=5){lockUntil=Date.now()+30000;fails=0;err.textContent='Too many tries. Wait 30 seconds.'}else err.textContent='Wrong PIN.';p.value='';p.focus()}});
+      const u=find(ov.querySelector('#authu').value);if(u&&u.h===hash(u.n,u.pers?p.value.trim().toLowerCase():p.value.trim())){fails=0;signIn(u)}else{fails++;if(fails>=5){lockUntil=Date.now()+30000;fails=0;err.textContent='Too many tries. Wait 30 seconds.'}else err.textContent='Wrong PIN.';p.value='';p.focus()}});
     setTimeout(()=>ov.querySelector('#authp').focus(),50)}
-  function signIn(u){cur={n:u.n,r:u.r,k:JSON.stringify([u.p,u.a])};sss('rytSess',JSON.stringify({n:u.n,h:u.h}));lss('rytLastUser',u.n);const ov=document.getElementById('authov');if(ov)ov.remove();if(typeof go==='function'){try{go('home')}catch(e){}}showAccess()}
+  function signIn(u){cur={n:u.n,r:u.r,k:JSON.stringify([u.p,u.a]),pers:!!u.pers};sss('rytSess',JSON.stringify({n:u.n,h:u.h}));lss('rytLastUser',u.n);const ov=document.getElementById('authov');if(ov)ov.remove();if(typeof go==='function'){try{go('home')}catch(e){}}showAccess()}
   function signOut(){cur=null;sss('rytSess',null);try{render()}catch(e){}showLogin()}
-  function restore(){try{const s=JSON.parse(ssg('rytSess')||'null');if(s){const u=find(s.n);if(u&&u.h===s.h){cur={n:u.n,r:u.r,k:JSON.stringify([u.p,u.a])};return true}}}catch(e){}return false}
-  function apply(){style();const d=document.documentElement;d.dataset.role=role();
+  function restore(){try{const s=JSON.parse(ssg('rytSess')||'null');if(s){const u=find(s.n);if(u&&u.h===s.h){cur={n:u.n,r:u.r,k:JSON.stringify([u.p,u.a]),pers:!!u.pers};return true}}}catch(e){}return false}
+  function apply(){style();if(!cur&&restore()){const ov=document.getElementById('authov');if(ov)ov.remove()}const d=document.documentElement;d.dataset.role=role();
     if(!cur){showLogin();return}
     if(!document.getElementById('acctbtn')){const t=document.getElementById('thbtn');if(t){const b=document.createElement('button');b.className=t.className+' authbtn';b.id='acctbtn';b.type='button';b.title='Account and PIN';t.parentNode.insertBefore(b,t);const o=document.createElement('button');o.className=t.className+' authbtn';o.id='outbtn';o.type='button';o.textContent='Sign out';t.parentNode.insertBefore(o,t)}}
-    const ab=document.getElementById('acctbtn');if(ab)ab.textContent=cur.n+' · '+LABEL[cur.r];
+    const ab=document.getElementById('acctbtn');if(ab)ab.textContent=cur.n+' · '+roleLabel();
     document.querySelectorAll('[data-act]').forEach(el=>{if(!allowAct(el.dataset.act,el)){el.style.display='none'}});
     if(erole(curSec())==='viewer'){document.querySelectorAll('#frm input,#frm select,#frm textarea').forEach(el=>{el.disabled=true});document.querySelectorAll('#frm button[type=submit],#frm button:not([type]),#frm input[type=file]').forEach(el=>{el.style.display='none'});
       if(!document.getElementById('vbanner')){const m=document.getElementById('app');if(m&&document.getElementById('frm')){const x=document.createElement('div');x.id='vbanner';x.className='notice';x.textContent='View only. Your login cannot change records.';m.insertBefore(x,m.firstChild)}}}}
   function dlg(html){style();const d=document.createElement('dialog');d.className='authdlg';d.innerHTML=html;document.body.appendChild(d);d.addEventListener('close',()=>d.remove());d.showModal();return d}
   function account(){const adm=cur.r==='admin';
-    const d=dlg('<b style="font-size:18px">Account</b><div style="color:var(--muted,#56616D);font-size:14px">Signed in as '+esc(cur.n)+' ('+LABEL[cur.r]+')</div><h3>My access</h3>'+accessTable()+'<h3>Change my PIN</h3><label>Current PIN</label><input id="ap0" type="password" inputmode="numeric"><div class="row"><div><label>New PIN (4+ digits)</label><input id="ap1" type="password" inputmode="numeric"></div><div><label>Repeat</label><input id="ap2" type="password" inputmode="numeric"></div></div><div class="err" id="apm"></div><button class="go" id="apsave" type="button">Save my PIN</button>'+(adm?'<h3>Users</h3><div id="ulist"></div><div class="row" style="margin-top:12px"><div><label>Name</label><input id="un"></div><div><label>Access</label><select id="ur"><option value="viewer">Viewer</option><option value="operator">Operator</option><option value="admin">Admin</option></select></div><div><label>PIN</label><input id="up" type="password" inputmode="numeric"></div></div><div class="secs" id="usec" style="margin-top:8px;border:0"><b>Access per section (Edit = add, change and remove)</b><div class="secgrid">'+secSel(()=>'e','newsel')+'</div></div><button class="go" id="uadd" type="button">Add user</button>':'')+'<button class="go" id="aclose" type="button" style="background:var(--line,#D3D8DD)">Close</button>');
+    const d=dlg('<b style="font-size:18px">Account</b><div style="color:var(--muted,#56616D);font-size:14px">Signed in as '+esc(cur.n)+' ('+roleLabel()+')</div><h3>My access</h3>'+accessTable()+'<h3>Change my PIN</h3><label>Current PIN</label><input id="ap0" type="password" inputmode="numeric"><div class="row"><div><label>New PIN (4+ digits)</label><input id="ap1" type="password" inputmode="numeric"></div><div><label>Repeat</label><input id="ap2" type="password" inputmode="numeric"></div></div><div class="err" id="apm"></div><button class="go" id="apsave" type="button">Save my PIN</button>'+(adm?'<h3>Users</h3><div id="ulist"></div><div class="row" style="margin-top:12px"><div><label>Name</label><input id="un"></div><div><label>Access</label><select id="ur"><option value="viewer">Viewer</option><option value="operator">Operator</option><option value="admin">Admin</option></select></div><div><label>PIN</label><input id="up" type="password" inputmode="numeric"></div></div><div class="secs" id="usec" style="margin-top:8px;border:0"><b>Access per section (Edit = add, change and remove)</b><div class="secgrid">'+secSel(()=>'e','newsel')+'</div></div><button class="go" id="uadd" type="button">Add user</button><h3>Rental Personnel access</h3><div style="color:var(--muted,#56616D);font-size:13px;margin-top:4px">Everyone here can edit only their own certificates and log their own leave. Choose what else each person gets. They cannot add equipment or personnel.</div><div id="stafflist"></div>':'')+'<button class="go" id="aclose" type="button" style="background:var(--line,#D3D8DD)">Close</button>');
     const q=s=>d.querySelector(s),msg=(t,ok)=>{const m=q('#apm');m.className=ok?'ok':'err';m.textContent=t};
     q('#aclose').onclick=()=>d.close();
-    q('#apsave').onclick=()=>{const u=find(cur.n);if(u.h!==hash(u.n,q('#ap0').value.trim()))return msg('Current PIN is wrong.');const p=q('#ap1').value.trim();if(!/^\d{4,12}$/.test(p))return msg('PIN must be 4 to 12 digits.');if(p!==q('#ap2').value.trim())return msg('The new PINs do not match.');u.h=hash(u.n,p);save();sss('rytSess',JSON.stringify({n:u.n,h:u.h}));['#ap0','#ap1','#ap2'].forEach(s=>q(s).value='');msg('PIN changed.',true)};
-    function list(){const L=q('#ulist');if(!L)return;L.innerHTML='<table><tr><th>User</th><th>Access</th><th></th></tr>'+load().map((u,i)=>'<tr><td>'+esc(u.n)+'</td><td><select data-i="'+i+'" class="rsel" style="font-size:14px;padding:4px"><option value="viewer"'+(u.r==='viewer'?' selected':'')+'>Viewer</option><option value="operator"'+(u.r==='operator'?' selected':'')+'>Operator</option><option value="admin"'+(u.r==='admin'?' selected':'')+'>Admin</option></select></td><td><button data-rp="'+i+'" type="button">Reset PIN</button><button data-rm="'+i+'" type="button">Remove</button></td></tr>'+(u.r==='admin'?'<tr><td colspan="3" class="secs"><b>Can open</b>Everything (Admin)</td></tr>':'<tr><td colspan="3" class="secs"><b>Access per section (Edit = add, change and remove)</b><div class="secgrid">'+secSel(s=>userLv(u,s),'secsel',i)+'</div></td></tr>')).join('')+'</table>'}
+    q('#apsave').onclick=()=>{const u=find(cur.n);if(u&&u.pers)return msg('Your PIN is your Employee ID. Ask an admin to change it in Rental Personnel.');if(u.h!==hash(u.n,q('#ap0').value.trim()))return msg('Current PIN is wrong.');const p=q('#ap1').value.trim();if(!/^\d{4,12}$/.test(p))return msg('PIN must be 4 to 12 digits.');if(p!==q('#ap2').value.trim())return msg('The new PINs do not match.');u.h=hash(u.n,p);save();sss('rytSess',JSON.stringify({n:u.n,h:u.h}));['#ap0','#ap1','#ap2'].forEach(s=>q(s).value='');msg('PIN changed.',true)};
+    function list(){const L=q('#ulist');if(!L)return;L.innerHTML='<table><tr><th>User</th><th>Access</th><th></th></tr>'+load().map((u,i)=>'<tr><td>'+esc(u.n)+'</td><td><select data-i="'+i+'" class="rsel" style="font-size:14px;padding:4px"><option value="viewer"'+(u.r==='viewer'?' selected':'')+'>Viewer</option><option value="operator"'+(u.r==='operator'?' selected':'')+'>Operator</option><option value="admin"'+(u.r==='admin'?' selected':'')+'>Admin</option></select></td><td><button data-rp="'+i+'" type="button">Reset PIN</button><button data-rm="'+i+'" type="button">Remove</button></td></tr>'+(u.r==='admin'?'<tr><td colspan="3" class="secs"><b>Can open</b>Everything (Admin)</td></tr>':recsFor(u.n).length?'<tr><td colspan="3" class="secs"><b>Rental Personnel</b>Set under Rental Personnel access below.</td></tr>':'<tr><td colspan="3" class="secs"><b>Access per section (Edit = add, change and remove)</b><div class="secgrid">'+secSel(s=>userLv(u,s),'secsel',i)+'</div></td></tr>')).join('')+'</table>'}
     list();
-    d.addEventListener('change',e=>{const c=e.target.closest('.secsel');if(c){const u=users[+c.dataset.i],p={};d.querySelectorAll('.secsel[data-i="'+c.dataset.i+'"]').forEach(x=>{if(x.value)p[x.dataset.sec]=x.value});if(!Object.keys(p).length){c.value=userLv(u,c.dataset.sec)||'v';return msg('Give at least one section.')}u.p=p;delete u.a;save();return msg('Saved access for '+u.n+'.',true)}const s=e.target.closest('.rsel');if(!s)return;const u=users[+s.dataset.i];if(u.r==='admin'&&s.value!=='admin'&&users.filter(x=>x.r==='admin').length<2){s.value='admin';return msg('There must be at least one Admin.')}u.r=s.value;save();if(u.n===cur.n){cur.r=u.r;sss('rytSess',JSON.stringify({n:u.n,h:u.h}))}list();msg(u.n+' is now '+LABEL[u.r]+'.',true)});
+    function staffList(){const L=q('#stafflist');if(!L)return;const ps=people().slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
+      const opt=(id,sec,val,items)=>'<select class="stsel" data-id="'+esc(id)+'" data-sec="'+sec+'">'+items.map(x=>'<option value="'+x[0]+'"'+(val===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+'</select>';
+      L.innerHTML=ps.length?ps.map(p=>{const g=staffAcc[p.id]||{};return '<div class="secs"><b>'+esc(p.name||p.id)+(p.empId||p.login?'':' (no Employee ID yet, cannot sign in)')+'</b><div class="secgrid"><label>Open job cards'+opt(p.id,'tickets',g.tickets===''?'':'w',[['w','Add work completed'],['','No access']])+'</label>'+STAFF_SECS.map(x=>'<label>'+esc(x[1])+opt(p.id,x[0],x[0]==='equip'?(g.equip===''?'':'v'):g[x[0]]||'',[['','No access'],['v','View + download']])+'</label>').join('')+'</div></div>'}).join(''):'<div class="secs">No rental personnel yet.</div>'}
+    staffList();
+    d.addEventListener('change',e=>{const st=e.target.closest('.stsel');if(st){const g={...(staffAcc[st.dataset.id]||{})};if(st.dataset.sec==='tickets'||st.dataset.sec==='equip'){if(st.value)delete g[st.dataset.sec];else g[st.dataset.sec]=''}else if(st.value)g[st.dataset.sec]=st.value;else delete g[st.dataset.sec];staffAcc[st.dataset.id]=g;save();const p=people().find(x=>x.id===st.dataset.id);return msg('Saved access for '+((p&&p.name)||st.dataset.id)+'.',true)}
+      const c=e.target.closest('.secsel');if(c){const u=users[+c.dataset.i],p={};d.querySelectorAll('.secsel[data-i="'+c.dataset.i+'"]').forEach(x=>{if(x.value)p[x.dataset.sec]=x.value});if(!Object.keys(p).length){c.value=userLv(u,c.dataset.sec)||'v';return msg('Give at least one section.')}u.p=p;delete u.a;save();return msg('Saved access for '+u.n+'.',true)}const s=e.target.closest('.rsel');if(!s)return;const u=users[+s.dataset.i];if(u.r==='admin'&&s.value!=='admin'&&users.filter(x=>x.r==='admin').length<2){s.value='admin';return msg('There must be at least one Admin.')}u.r=s.value;save();if(u.n===cur.n){cur.r=u.r;sss('rytSess',JSON.stringify({n:u.n,h:u.h}))}list();msg(u.n+' is now '+LABEL[u.r]+'.',true)});
     d.addEventListener('click',e=>{const rp=e.target.dataset&&e.target.dataset.rp,rm=e.target.dataset&&e.target.dataset.rm;
       if(rp!=null){const u=users[+rp],p=prompt('New PIN for '+u.n+' (4 to 12 digits)');if(p==null)return;if(!/^\d{4,12}$/.test(p.trim()))return msg('PIN must be 4 to 12 digits.');u.h=hash(u.n,p.trim());save();if(u.n===cur.n)sss('rytSess',JSON.stringify({n:u.n,h:u.h}));msg('PIN reset for '+u.n+'.',true)}
       if(rm!=null){const u=users[+rm];if(u.n===cur.n)return msg('You cannot remove the user you are signed in as.');if(u.r==='admin'&&users.filter(x=>x.r==='admin').length<2)return msg('There must be at least one Admin.');if(!confirm('Remove '+u.n+'?'))return;users.splice(+rm,1);save();list();msg('Removed.',true)}});
@@ -515,7 +560,7 @@ const AUTH=(function(){
   document.addEventListener('change',e=>{if(cur&&erole(curSec())==='viewer'&&e.target&&e.target.type==='file'){e.stopImmediatePropagation();e.target.value=''}},true);
   document.addEventListener('DOMContentLoaded',()=>{if(!cur)showLogin()});
   if(document.body&&!cur)showLogin();
-  return {can:k=>k==='write'?lvl(curSec())==='e':k==='delete'?canRemove(curSec()):false,isAdmin:()=>role()==='admin',role,user:()=>cur&&cur.n,allowView,allowAct,apply,signOut,showLogin};
+  return {resume:()=>{if(!cur&&restore()){const ov=document.getElementById('authov');if(ov)ov.remove()}},staff,myRecs,grant,mayWrite,staffSecs:STAFF_SECS,pers:()=>!!(cur&&cur.pers),can:k=>staff()?k==='write'&&['perscert','pcertedit','ticket'].includes(view.n)&&lvl(curSec())==='e':k==='write'?lvl(curSec())==='e':k==='delete'?canRemove(curSec()):false,isAdmin:()=>role()==='admin',role,user:()=>cur&&cur.n,allowView,allowAct,apply,signOut,showLogin};
 })();
 </script>
 <script>
@@ -651,7 +696,7 @@ const SLOTS=[['load','Load / run test report'],['docs','Certs / docs']];
 const kb=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 function fileList(k,t){
   const ex=((t&&t.files)||{})[k]||[];
-  const rows=ex.filter(x=>!rem.has(x.key)).map(x=>`<div class="unit"><span>${esc(x.name)} <span class="sub" style="display:inline">${kb(x.size)}</span></span><span class="noprint"><button type="button" class="btn sm" data-act="pdfview" data-key="${esc(x.key)}" data-name="${esc(x.name)}">View</button> <button type="button" class="btn sm danger" data-act="pdfrem" data-key="${esc(x.key)}" data-slot="${k}">Remove</button></span></div>`);
+  const rows=ex.filter(x=>!rem.has(x.key)).map(x=>`<div class="unit"><span>${esc(x.name)} <span class="sub" style="display:inline">${kb(x.size)}</span></span><span class="noprint"><button type="button" class="btn sm" data-act="pdfview" data-key="${esc(x.key)}" data-name="${esc(x.name)}">View</button> ${AUTH.staff()?'':`<button type="button" class="btn sm danger" data-act="pdfrem" data-key="${esc(x.key)}" data-slot="${k}">Remove</button>`}</span></div>`);
   pend[k].forEach(f=>rows.push(`<div class="unit"><span>${esc(f.name)} <span class="sub" style="display:inline">${kb(f.size)}</span></span><span class="sub noprint">uploads when you save</span></div>`));
   return rows.length?rows.join(''):'<span class="hint">No file attached (PDF or picture).</span>';
 }
@@ -685,8 +730,9 @@ function mrCnts(){
   const m=S.mrs,t=today(),op=m.filter(x=>mrStat(x)!=='Closed'),p=k=>op.filter(x=>mrPri(x.priority)===k).length;
   return cnts([[m.length,'Total MRs'],[op.length,'Open MRs','warn'],[m.length-op.length,'Closed MRs','ok'],[p('High'),'High priority (open)','bad'],[p('Medium'),'Medium priority (open)','warn'],[p('Low'),'Low priority (open)','ok'],[op.filter(x=>x.due&&x.due<t).length,'Open and past due','bad']])}
 function persCnts(){
-  const cs=S.personnel.flatMap(p=>(p.certs||[]).map(c=>certStatus(c).k)),n=k=>cs.filter(x=>x===k).length;
-  return cnts([[S.personnel.length,'Total personnel'],[cs.length,'Certificates on file'],[n('ok'),'Valid','ok'],[n('soon'),'Due within 30 days','warn'],[n('exp'),'Expired','bad']])}
+  if(AUTH.staff())return '';
+  const cs=PV().flatMap(p=>(p.certs||[]).map(c=>certStatus(c).k)),n=k=>cs.filter(x=>x===k).length;
+  return cnts([[PV().length,'Total personnel'],[cs.length,'Certificates on file'],[n('ok'),'Valid','ok'],[n('soon'),'Due within 30 days','warn'],[n('exp'),'Expired','bad']])}
 const btypeOf=e=>e.backendType!==undefined?e.backendType:(e.type==='Generators'?'AC Backend':'');
 const autoDesc=el=>{el.style.height='auto';el.style.height=Math.max(30,el.scrollHeight)+'px'};
 const noFS=!(window.CSS&&CSS.supports&&CSS.supports('field-sizing','content'));
@@ -770,7 +816,7 @@ function inspSaved(){try{const a=JSON.parse(localStorage.getItem(INSP_KEY)||'[]'
 function inspRemember(n){n=String(n||'').trim();if(!n)return;try{const a=inspSaved();if(!a.some(x=>x.toLowerCase()===n.toLowerCase())){a.push(n);localStorage.setItem(INSP_KEY,JSON.stringify(a.slice(-200)))}}catch(e){}}
 function inspList(){
   const seen=new Map(),add=n=>{n=String(n||'').trim();if(n&&!seen.has(n.toLowerCase()))seen.set(n.toLowerCase(),n)};
-  try{S.equipment.forEach(e=>(e.certs||[]).forEach(c=>add(c.insp)));S.personnel.forEach(p=>(p.certs||[]).forEach(c=>add(c.insp)))}catch(e){}
+  try{S.equipment.forEach(e=>(e.certs||[]).forEach(c=>add(c.insp)));PV().forEach(p=>(p.certs||[]).forEach(c=>add(c.insp)))}catch(e){}
   try{(S.certificates||[]).forEach(c=>add(c.insp))}catch(e){}
   inspSaved().forEach(add);
   return [...seen.values()].sort((a,b)=>a.localeCompare(b));
@@ -781,6 +827,7 @@ function readCert(f,i){
   if(file&&file.size>15*1048576) return {err:file.name+' is over 15 MB.'};
   const r={type:g('ct'),label:g('cl'),issued:g('ci'),validity:g('cv'),vunit:g('cu'),insp:g('ins'),file};
   inspRemember(r.insp);
+  {const ru=AUTH.staff()?pcRule(r.label):null;if(ru){r.validity=ru.v;r.vunit=ru.u}}
   if(r.validity&&!r.issued) return {err:'Enter the issue date so the expiry can be worked out.'};
   r.expires=certExpiry(r.issued,r.validity,r.vunit);
   return r;
@@ -1433,7 +1480,8 @@ function syncRentalEntry(h,e){
   return h.map((y,j)=>j===last?{...y,d:e.dateOut,t:nt}:y).map((y,j)=>[y,j]).sort((a,b)=>(a[0].d||'').localeCompare(b[0].d||'')||a[1]-b[1]).map(y=>y[0]);
 }
 async function put(col,id,data){
-  if(!AUTH.can('write')){toast('Your login is view-only.');return false}
+  if(AUTH.staff()){if(!AUTH.mayWrite(col,id,data)){toast('Your login does not allow that change.');return false}LV_SYNC=true}
+  else if(!AUTH.can('write')){toast('Your login is view-only.');return false}
   if(col==='equipment'&&data&&data.history)data={...data,history:syncRentalEntry(data.history,data)};
   const prev=col==='equipment'?S.equipment.find(x=>x.id===id):null;
   if(db){try{await db.collection(col).doc(id).set(data)}catch(e){toast(e.code==='invalid_argument'?'You have view-only access to this tracker.':'Could not save. Try again.');return false}}
@@ -1591,7 +1639,61 @@ function statusSummary(){
 const NAV_OF={list:'filter',open:'filter',add:'filter',edit:'filter',added:'filter',status:'filter',demob:'filter',skids:'filter',skidform:'filter',install:'filter',down:'filter',restart:'filter',fr:'filter',fredit:'filter',histedit:'filter',histall:'filter',sell:'filter',tickets:'tickets',ticket:'tickets',ticketnew:'tickets',sales:'sales',mr:'mrs',pers:'pers',persform:'pers',perscert:'pers',perscerts:'pers',persmax:'pers',persall:'pers',pcertedit:'pers',persleave:'myleave',due:'due',certsdue:'certs',cert:'certs',fo:'certs',foform:'certs',laing:'certs',storage:'storage'};
 function topNav(n){let cur=NAV_OF[n||view.n]||'';const mp=myPerson();if(cur==='myleave'&&!mp)cur='pers';return topNavBase().replace(/<button class="link"( data-tip="[^"]*" aria-label="[^"]*" data-act="(\w+)")/g,(m,rest,a)=>'<button class="link'+(a===cur?' on':'')+'"'+(a===cur?' aria-current="page"':'')+rest).replace(/<\/nav>\s*$/,mp?'<button class="link'+(cur==='myleave'?' on':'')+'"'+(cur==='myleave'?' aria-current="page"':'')+' data-tip="My leave calendar" aria-label="My leave calendar" data-act="myleave"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>My leave calendar</span></button></nav>':'</nav>')}
 function topNavBase(){return `<nav class="topnav" aria-label="Sections"><button class="link" data-tip="Equipment &amp; Assets" aria-label="Equipment &amp; Assets" data-act="filter" data-id=""><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="11" rx="2"/><path d="M13 8.5 10 12h4l-3 3.5M6 17v3M18 17v3M5 6V4M9 6V4"/></svg><span>Equipment &amp; Assets</span></button><button class="link" data-tip="Maintenance log" aria-label="Maintenance log" data-act="tickets"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><span>Maintenance log</span></button><button class="link" data-tip="Sales &amp; Rentals" aria-label="Sales &amp; Rentals" data-act="sales"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11l2-8H6"/></svg><span>Sales &amp; Rentals</span></button><button class="link" data-tip="Material Requisitions" aria-label="Material Requisitions" data-act="mrs"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l1 2h3v16H5V5h3z"/><path d="M9 11h6M9 15h6"/></svg><span>Material Requisitions</span></button><button class="link" data-tip="Rental Personnel" aria-label="Rental Personnel" data-act="pers"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.2c2.6.2 4.5 2.4 4.5 5.8"/></svg><span>Rental Personnel</span></button><span class="tsep" aria-hidden="true"></span><button class="link" data-tip="Service schedule" aria-label="Service schedule" data-act="due"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Service schedule</span></button><button class="link" data-tip="Certificates" aria-label="Certificates" data-act="certs"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="M8.5 14 7 22l5-3 5 3-1.5-8"/></svg><span>Certificates</span></button><button class="link" data-tip="OneDrive storage" aria-label="OneDrive storage" data-act="storage"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-8 5.5 5.5 0 0 1 10.6 1.5A3.5 3.5 0 0 1 17 18z"/></svg><span>OneDrive storage</span></button></nav>`}
+function staffHome(){
+  const t=(act,title,sub)=>`<button class="btn" type="button" data-act="${act}" data-id="" style="display:block;text-align:left;padding:16px;height:auto"><b style="display:block;font-size:18px">${title}</b><small style="display:block;font-weight:400;margin-top:4px">${sub}</small></button>`;
+  const open=S.tickets.filter(x=>x.status!=='Closed').length,EX={equip:'filter',sales:'sales',mrs:'mrs',due:'due',certs:'certs',storage:'storage'};
+  return `${fsBanner()}${msBanner()}<h2>Welcome, ${esc(AUTH.user())}</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:12px">
+  ${t('perscerts','My certificates','View and edit')}${t('perscert','Add certificate','Upload a new one')}${t('myleave','My leave','Log leave')}${AUTH.grant('tickets')?t('tickets','Open job cards',open+' open · add work and files'):''}${AUTH.staffSecs.filter(x=>AUTH.grant(x[0])).map(x=>t(EX[x[0]],esc(x[1]),'View + download')).join('')}</div>`;
+}
+function staffTickets(){
+  const open=S.tickets.filter(t=>t.status!=='Closed').sort((a,b)=>(a.opened||'').localeCompare(b.opened||''));
+  return `<h2>Open job cards</h2><div class="hint">Open a job card to add the date and description of work completed.</div><div class="panel">${open.length?open.map(t=>{const e=eq(t.equip)||{id:t.equip};return `<button class="item" data-act="tkt" data-id="${esc(t.id)}"><span><b>${esc(label(e))}</b><small><span class="code">${esc(t.id)}</span> · ${esc(t.equip)} · ${esc(t.type||'')} ${esc(t.level||'')}</small></span><span class="mid">${esc(t.desc||'')}<small>Opened ${fd(t.opened)}</small></span><span class="chip ${t.status==='Awaiting parts'?'warn':'info'}">${esc(t.status)}</span></button>`}).join(''):'<div class="empty">No open job cards.</div>'}</div>`;
+}
+function staffTicket(){
+  const t=tk(view.id),back='<button class="link back" data-act="tickets">‹ Open job cards</button>';
+  if(!t||t.status==='Closed'||!AUTH.grant('tickets'))return back+'<div class="panel"><div class="empty">That job card is no longer open.</div></div>';
+  const e=eq(t.equip)||{id:t.equip},done=jcWorkRows(t.workLog,'');
+  return `${back}<h2>Job card ${esc(jcDisp(t.id))}</h2><div class="actions noprint"><button class="btn pri" type="button" data-act="staffjc">View job card</button><button class="btn" type="button" data-act="staffjcdl">Download job card (PDF)</button></div><div class="hint"><b>${esc(label(e))}</b> · ${esc(t.equip)} · ${esc(t.type||'')} ${esc(t.level||'')} · Opened ${fd(t.opened)}</div>
+  ${t.desc?`<div class="panel" style="padding:12px"><b>Work description / fault</b><div>${esc(t.desc)}</div></div>`:''}
+  ${done.length?`<h3>Already recorded</h3><div class="tablewrap"><table class="eqtable"><thead><tr><th>Date</th><th>Description of work completed</th></tr></thead><tbody>${done.map(r=>`<tr><td>${r.d?fd(r.d):'—'}</td><td>${esc(r.t)}</td></tr>`).join('')}</tbody></table></div>`:''}
+  ${e.type==='Fuel Tanks'?'':`<h3>Pre-mobilization / function tests</h3><div class="hint">All five must be Yes or N/A before the unit can go back to the field.</div><div class="two">${CHECKS.map(([k,l])=>sel('c_'+k,l,[['','Not done'],'Yes','No','N/A'],(t.checks||{})[k]||'')).join('')}</div>`}
+  <div class="form">${SLOTS.map(([k,l])=>`<div class="f"><span>${l} (PDF or picture, up to 15 MB each)</span><div id="fl_${k}" class="stack" style="gap:6px">${fileList(k,t)}</div><input id="f_${k}" type="file" accept="application/pdf,.pdf,image/*" multiple></div>`).join('')}
+  <div class="f"><span>Add work completed</span><div class="tablewrap"><table class="wl" style="width:100%;border-collapse:collapse"><thead><tr><th style="width:170px;text-align:left">DATE</th><th style="text-align:left">DESCRIPTION OF WORK COMPLETED</th><th style="width:44px"></th></tr></thead><tbody id="wl-body">${wlRow(today(),'')}</tbody></table></div>
+  <div class="actions" style="margin-top:6px"><button type="button" class="btn sm" data-act="wladd">+ Add row</button></div><div class="hint">Your name is added to the end of each work entry. Press Save before viewing or downloading, so the job card includes your latest entries. Saved work entries and files can only be changed or removed by the office.</div></div>
+  <div class="actions"><button class="btn pri" type="button" data-act="staffwl">Save</button><button class="btn ghost" type="button" data-act="tickets">Cancel</button></div></div>`;
+}
+/* Job card PDF from the saved record, without the cost fields. */
+async function staffJobCard(download){
+  const t=tk(view.id);if(!t||t.status==='Closed')return toast('That job card is no longer open.');
+  toast('Preparing job card…');
+  try{const r=await jcPdfBlob({...t,partsCost:'',labourCost:''},eq(t.equip)||{},t.id),name='Job-card-'+t.id;
+    if(download)await dl(name+'.pdf',r.blob,'application/pdf');else showPdfBlob(r.blob,name)}
+  catch(e){toast('Could not create the job card PDF.')}
+}
+async function staffSaveWork(){
+  const t=tk(view.id);if(!t||t.status==='Closed')return toast('That job card is no longer open.');
+  const lines=[],who=String((myPerson()||{}).name||AUTH.user()||'').replace(/\|/g,'/').trim();
+  for(const r of document.querySelectorAll('#wl-body .wlrow')){
+    const text=(r.querySelector('.wlt').value||'').replace(/\s*\n\s*/g,' ').replace(/\|/g,'/').trim();
+    if(text)lines.push((r.querySelector('.wld').value||today())+' | '+text+' - work reported by '+who);
+  }
+  const adding=SLOTS.some(([k])=>pend[k].length);
+  const checks={...(t.checks||{})};let marked=false;
+  CHECKS.forEach(([k])=>{const el=document.getElementById('c_'+k);if(el&&el.value!==(checks[k]||'')){checks[k]=el.value;marked=true}});
+  if(!lines.length&&!adding&&!marked)return toast('Nothing to save yet.');
+  const data=rowData(t);
+  if(marked)data.checks=checks;
+  if(lines.length)data.workLog=(t.workLog?t.workLog+'\n':'')+lines.join('\n');
+  if(adding){
+    const files={...(t.files||{})};
+    try{for(const [k] of SLOTS){files[k]=[...(files[k]||[])];let i=0;for(const fo of pend[k]){const key=t.id+'/'+k+'/'+Date.now()+'-'+(i++);await IDB.put(key,fo);files[k].push({key,name:fo.name,size:fo.size})}}}
+    catch(e){return toast('Could not store the file in this browser.')}
+    data.files=files;
+  }
+  if(await put('tickets',t.id,data)){toast('Saved');go('ticket',{id:t.id})}
+}
 function viewHome(){
+  if(AUTH.staff())return staffHome();
   const allAct=S.equipment.filter(e=>!gone(e));
   const inT=e=>!homeType||e.type===homeType,inTk=t=>{const e=eq(t.equip);return !homeType||(!!e&&e.type===homeType)};
   if(homeType&&!allAct.some(e=>e.type===homeType))homeType='';
@@ -2125,7 +2227,7 @@ function viewDetail(){
   ${eqPicsView(e)}
   ${lateDays(e)?`<div class="notice" role="alert"><b>Return overdue.</b> ${esc(label(e))} was due to be demobilised on ${esc(fd(e.dueBack))} and is ${lateDays(e)} day${lateDays(e)===1?'':'s'} past that date${e.project?' (project '+esc(e.project)+')':''}${e.customer?' · '+esc(e.customer):''}.</div>`:''}
   ${isSold(e)&&isRepair(e.status)?`<div class="notice">Sold${e.sale&&e.sale.buyer?' to '+esc(e.sale.buyer):''}. This unit is in service for repair and goes back to Sold when its job card is closed.</div>`:''}
-  <div class="actions">${e.status==='Sold'?`<button class="btn pri" data-act="unsell" data-id="${esc(e.id)}">${confirmDel?'Click again to reverse the sale':'Reverse sale'}</button><button class="btn" data-act="go" data-v="ticketnew" data-id="${esc(e.id)}">Log job card (repair)</button>`:`${isRepair(e.status)?(()=>{const oj=openJobFor(e.id);return `<button class="btn" type="button" disabled aria-disabled="true" title="Locked while the unit is in service or to be assessed">Change status · locked</button>${oj?`<button class="btn pri" data-act="tkt" data-id="${esc(oj.id)}">Open job card ${esc(oj.id)}</button>`:`<button class="btn pri" data-act="go" data-v="ticketnew" data-id="${esc(e.id)}">Log job card</button>`}<span class="hint" style="align-self:center">Status can only be changed from the job card.</span>`})():`<button class="btn pri" data-act="go" data-v="status" data-id="${esc(e.id)}">Change status</button>`}`}
+  <div class="actions">${e.status==='Sold'?`<button class="btn pri" data-act="unsell" data-id="${esc(e.id)}">${confirmDel?'Click again to reverse the sale':'Reverse sale'}</button><button class="btn" data-act="go" data-v="ticketnew" data-id="${esc(e.id)}">Log job card (repair)</button>`:`${isRepair(e.status)?(()=>{const oj=openJobFor(e.id);return `${AUTH.staff()?'':'<button class="btn" type="button" disabled aria-disabled="true" title="Locked while the unit is in service or to be assessed">Change status · locked</button>'}${oj?`<button class="btn pri" data-act="tkt" data-id="${esc(oj.id)}">Open job card ${esc(oj.id)}</button>`:`<button class="btn pri" data-act="go" data-v="ticketnew" data-id="${esc(e.id)}">Log job card</button>`}<span class="hint" style="align-self:center">Status can only be changed from the job card.</span>`})():`<button class="btn pri" data-act="go" data-v="status" data-id="${esc(e.id)}">Change status</button>`}`}
     ${e.status==='On rental'?`<button class="btn" data-act="go" data-v="status" data-id="${esc(e.id)}" data-dates="1">Update rental dates</button>`:''}
     ${e.status==='On rental'||isSold(e)||e.type==='Skid / CCU'?'':e.skid?`<button class="btn" data-act="uninstall" data-id="${esc(e.id)}">Remove from ${esc(e.skid)}</button>`:`<button class="btn" data-act="go" data-v="install" data-eq="${esc(e.id)}">Install in skid / CCU</button>`}
     ${e.type==='Skid / CCU'&&sk(e.id)&&!sk(e.id).retired&&!isSold(e)?`<button class="btn pri" data-act="go" data-v="install" data-sk="${esc(e.id)}">Install equipment in ${esc(e.id)}</button>`:''}
@@ -2142,7 +2244,7 @@ function viewDetail(){
   ${skidInstallPanel(e)}
   ${detailCerts(e)}
   ${detailLaing(e)}
-  ${mrPanel(S.mrs.filter(m=>m.equip===e.id),'Material requisitions (PDF copies)')}
+  ${AUTH.staff()&&!AUTH.grant('mrs')?'':mrPanel(S.mrs.filter(m=>m.equip===e.id),'Material requisitions (PDF copies)')}
   ${detailSite(e)}
   ${detailService(e)}
   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="font-size:24px;margin:0">History</h2>${(e.history||[]).length?`<button class="btn sm noprint" data-act="histall" data-id="${esc(e.id)}">Edit all history</button>`:''}</div>
@@ -2660,6 +2762,7 @@ function viewHistory(mode){
   :'<div class="panel"><div class="empty">Pick a unit above.</div></div>'}`;
 }
 function viewTickets(){
+  if(AUTH.staff())return staffTickets();
   if(F.tkV==='hist'||F.tkV==='full')return viewHistory(F.tkV);
   const tkKind=t=>/^corr/i.test(t.type||'')?'Corrective':/^prev/i.test(t.type||'')?'Preventive':'Other';
   const tOK=t=>!F.tkT||tkType(t)===F.tkT,tBase=S.tickets.filter(tOK),nCorr=tBase.filter(t=>tkKind(t)==='Corrective').length,nPrev=tBase.filter(t=>tkKind(t)==='Preventive').length;
@@ -2711,6 +2814,7 @@ function mrForm(m,tid){
   <div class="actions noprint"><button class="btn pri" type="submit">Save MR</button><button class="btn ghost" type="button" data-act="mrs">Cancel</button>${m.no?`<button class="btn danger" type="button" data-act="mrdel">${confirmDel?'Click again to delete':'Delete MR'}</button>`:''}</div>`;
 }
 function viewTicketForm(){
+  if(AUTH.staff())return staffTicket();
   const isNew=view.n==='ticketnew';
   const t=isNew?null:tk(view.id);
   if(!isNew&&!t) return `<button class="link back" data-act="tickets">‹ Maintenance log</button><div class="panel"><div class="empty">That ticket no longer exists.</div></div>`;
@@ -3174,7 +3278,13 @@ function pCertRow(pid,c){
   const n=certN++;
   return `<div class="pcw" data-cid="${esc(c.id||'')}">${certRow(n,c,true)}${c.file&&c.id?`<div class="hint"><button type="button" class="btn sm ghost" data-act="pcertpdf" data-pid="${esc(pid)}" data-id="${esc(c.id)}">View current PDF</button></div>`:''}</div>`;
 }
-const pCertNames=()=>[...new Set(S.personnel.flatMap(p=>(p.certs||[]).map(certName)).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+const pCertNames=()=>[...new Set((AUTH.staff()?S.personnel:PV()).flatMap(p=>(p.certs||[]).map(certName)).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+/* One validity period per certificate name: the first one on file is the rule for everybody. */
+function pcRule(n){const k=String(n||'').trim().toLowerCase();if(!k)return null;for(const p of S.personnel||[])for(const c of p.certs||[])if(certName(c).trim().toLowerCase()===k&&+c.validity>0)return {v:String(c.validity),u:c.vunit||'Months'};return null}
+function pcLockAll(){document.querySelectorAll('#pcerts .cert-row').forEach(row=>{const i=row.dataset.i,cl=document.getElementById('cl_'+i),cv=document.getElementById('cv_'+i),cu=document.getElementById('cu_'+i);if(!cl||!cv||!cu)return;const r=pcRule(cl.value);
+  if(r&&AUTH.staff()){cv.value=r.v;cu.value=r.u;cv.readOnly=true;cv.dataset.auto='1';cu.style.pointerEvents='none';cu.tabIndex=-1;let h=document.getElementById('cvn_'+i);if(!h){h=document.createElement('div');h.id='cvn_'+i;h.className='hint';cu.closest('.two').after(h)}h.textContent='Validity is the same for everyone who holds this certificate: '+r.v+' '+r.u.toLowerCase()+'.'}
+  else{if(cv.dataset.auto){cv.value='';delete cv.dataset.auto}cv.readOnly=false;cu.style.pointerEvents='';cu.tabIndex=0;const h=document.getElementById('cvn_'+i);if(h)h.remove();if(r&&!cv.value){cv.value=r.v;cu.value=r.u}}
+  cv.dispatchEvent(new Event('input',{bubbles:true}))})}
 function pcRow(i,c={}){
   const names=pCertNames(),first=c.label?certName(c):(names[0]||'');
   return `<div class="skid cert-row" data-i="${i}"><input type="hidden" id="ct_${i}" name="ct_${i}" value="Other">
@@ -3192,9 +3302,11 @@ const LTYPES=[['Sick','Sick leave','warn','Sick'],['NoPay','No pay','off','No pa
 /* Late attendance and Early departure are only recorded: no maximum, never over-taken. */
 const LEAVE_T=LTYPES.filter(x=>!x[4]);
 const ltype=k=>LTYPES.find(x=>x[0]===k)||[k,k||'Leave','off'];
-const myPerson=()=>{const u=String((AUTH.user&&AUTH.user())||'').trim().toLowerCase();if(!u)return null;const l=x=>String(x||'').trim().toLowerCase();return S.personnel.find(p=>l(p.login)===u)||S.personnel.find(p=>!l(p.login)&&l(p.name)===u)||null};
+/* A personnel sign-in sees only their own record and certificates. */
+function PV(){return AUTH.staff()?AUTH.myRecs():S.personnel}
+const myPerson=()=>{if(AUTH.staff())return PV()[0]||null;const u=String((AUTH.user&&AUTH.user())||'').trim().toLowerCase();if(!u)return null;const l=x=>String(x||'').trim().toLowerCase();return PV().find(p=>l(p.login)===u)||PV().find(p=>!l(p.login)&&l(p.name)===u)||null};
 /* One set of maximums per year, the same for everyone. Stored as leaveMax:{'2026':{Sick:10,...}} on every personnel record (so it travels with the backups); a person added later picks it up from the others. */
-const lvLimits=y=>{const p=S.personnel.find(x=>x.leaveMax&&x.leaveMax[y]&&typeof x.leaveMax[y]==='object');return p?p.leaveMax[y]:{}};
+const lvLimits=y=>{const p=PV().find(x=>x.leaveMax&&x.leaveMax[y]&&typeof x.leaveMax[y]==='object');return p?p.leaveMax[y]:{}};
 const lvMax=(p,k,y)=>{const v=lvLimits(y)[k];return v===''||v==null||isNaN(+v)?null:+v};
 const lvYear=(p,y)=>(p.leave||[]).filter(x=>x&&typeof x.d==='string'&&x.d.slice(0,4)===String(y));
 function lvStats(p,y){
@@ -3236,7 +3348,8 @@ async function viewMedDoc(key,name,type){
   catch(e){toast('Could not open the document.')}
 }
 const lvAdd=(s,n)=>{const d=new Date(Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10)+n));return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())};
-const persTabs=act=>{const T=[['view','pers','1 · View'],['add','persadd','2 · Add'],['cer','perscert','3 · Add certifications'],['vc','perscerts','4 · View certificates'],['lv','perslv','5 · Leave calendar']];if(AUTH.isAdmin())T.push(['mx','persmax','6 · Leave limits'],['all','persall','7 · All personnel leave']);
+const persTabs=act=>{let T=[['view','pers','1 · View'],['add','persadd','2 · Add'],['cer','perscert','3 · Add certifications'],['vc','perscerts','4 · View certificates'],['lv','perslv','5 · Leave calendar']];if(AUTH.isAdmin())T.push(['mx','persmax','6 · Leave limits'],['all','persall','7 · All personnel leave']);
+  if(AUTH.staff())T=[['cer','perscert','Add certificates'],['vc','perscerts','My certificates'],['lv','perslv','My leave']];
   return `<div class="tabs" role="tablist">${T.map(([k,a,l])=>`<button class="tab${act===k?' on':''}" role="tab" aria-selected="${act===k}" data-act="${a}">${l}</button>`).join('')}</div>`};
 /* saves personnel changes for leave. A person may save their own leave even with a view-only login; the admin saves anyone's. */
 async function pSave(updates){
@@ -3252,10 +3365,10 @@ async function pSave(updates){
 function persPrintName(){
   let a=null;
   if(view.n==='perscerts'){
-    const p=S.personnel.find(x=>x.id===F.pcp),st={valid:'Valid certificate',out:'Outstanding certificate',exp:'Expired certificate'}[F.pcs];
+    const p=PV().find(x=>x.id===F.pcp),st={valid:'Valid certificate',out:'Outstanding certificate',exp:'Expired certificate'}[F.pcs];
     a=['Certificates',pCertNames().includes(F.pcn)?F.pcn:'All certificates',p?p.name:'All personnel',st||'All statuses'];
   }else if(view.n==='persleave'){
-    const p=AUTH.isAdmin()?S.personnel.find(x=>x.id===view.id):myPerson(),ym=/^\d{4}-\d{2}$/.test(view.ym||'')?view.ym:today().slice(0,7);
+    const p=AUTH.isAdmin()?PV().find(x=>x.id===view.id):myPerson(),ym=/^\d{4}-\d{2}$/.test(view.ym||'')?view.ym:today().slice(0,7);
     a=['Leave Calendar',p?p.name:'',ym.slice(0,4)];
   }
   return a?a.filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g,'-'):'';
@@ -3267,18 +3380,18 @@ function printPage(){
 }
 /* Add certifications tab: the chosen person's certificates, each with its own Edit button. */
 function pcHave(id){
-  const p=S.personnel.find(x=>x.id===id);if(!p)return '';
+  const p=PV().find(x=>x.id===id);if(!p)return '';
   const cs=[...(p.certs||[])].sort((a,b)=>certName(a).localeCompare(certName(b)));
   return `<div class="f"><span>Certificates already on file (${cs.length})</span>${cs.length?`<div class="tablewrap"><table class="eqtable"><thead><tr><th>Certificate</th><th>Issued</th><th>Valid until</th><th>Status</th><th>PDF</th><th>Edit</th></tr></thead><tbody>${cs.map(c=>{const t=certStatus(c);return `<tr><td><b>${esc(certName(c))}</b></td><td>${c.issued?fd(c.issued):'—'}</td><td>${c.expires?fd(c.expires):'No expiry date'}</td><td><span class="chip ${t.cls}">${esc(t.t)}</span></td><td>${c.file?`<button type="button" class="btn sm ghost" data-act="pcertpdf" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">View PDF</button>`:'—'}</td><td><button type="button" class="btn sm" data-act="pcertedit" data-pid="${esc(p.id)}" data-id="${esc(c.id)}" data-back="add">✎ Edit</button></td></tr>`}).join('')}</tbody></table></div>`:'<div class="hint">No certificates on file for this person yet.</div>'}</div>`;
 }
 function viewPersLeave(){
   const adm=AUTH.isAdmin(),mine=myPerson(),nav=AUTH.allowView('pers');
-  const p=adm?(S.personnel.find(x=>x.id===view.id)||null):mine;
-  const sorted=[...S.personnel].sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  const p=adm?(PV().find(x=>x.id===view.id)||null):mine;
+  const sorted=[...PV()].sort((a,b)=>(a.name||'').localeCompare(b.name||''));
   const ss='font-size:16px;padding:11px 12px;border:2px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink)';
   const picker=adm?`<div class="filters noprint"><select id="plwho" aria-label="Choose a person" style="${ss}"><option value="">— choose a person —</option>${sorted.map(x=>`<option value="${esc(x.id)}" ${p&&x.id===p.id?'selected':''}>${esc(x.name||x.id)}${x.empId?' · '+esc(x.empId):''}</option>`).join('')}</select></div>`:'';
   const top=`${p?`<div class="noprint" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" type="button" data-act="print" aria-label="Print this page">🖨 Print</button></div>`:''}<h2>${adm||!p?'Leave calendar':'My leave calendar'}</h2><div class="noprint">${nav?persTabs('lv'):''}</div>${picker}`;
-  if(!p)return top+`<div class="panel"><div class="empty">${adm?(S.personnel.length?'Choose a person to see their calendar and leave.':'Add a person first (tab 2).'):'Your sign-in is not linked to a personnel record yet. Ask the admin to open your record under Rental Personnel and enter your sign-in name there.'}</div></div>`;
+  if(!p)return top+`<div class="panel"><div class="empty">${adm?(PV().length?'Choose a person to see their calendar and leave.':'Add a person first (tab 2).'):'Your sign-in is not linked to a personnel record yet. Ask the admin to open your record under Rental Personnel and enter your sign-in name there.'}</div></div>`;
   const ym=/^\d{4}-\d{2}$/.test(view.ym||'')?view.ym:today().slice(0,7),Y=+ym.slice(0,4),M=+ym.slice(5,7);
   const prev=M===1?(Y-1)+'-12':Y+'-'+pad(M-1),next=M===12?(Y+1)+'-01':Y+'-'+pad(M+1);
   const st=lvStats(p,Y),mname=new Date(Date.UTC(Y,M-1,1)).toLocaleDateString(undefined,{month:'long',year:'numeric',timeZone:'UTC'});
@@ -3299,7 +3412,7 @@ function viewPersLeave(){
   return top+`<style>@media print{.lcv .tablewrap{overflow:visible!important}.lcv .eqtable{min-width:0!important;width:100%!important}.lcv .eqtable th,.lcv .eqtable td{padding:4px 6px!important;white-space:normal!important}}</style><h3 class="pgt" style="margin-top:12px">${esc(p.name||'')}${p.empId?' · '+esc(p.empId):''}${p.role?' · '+esc(p.role):''}</h3>`+sum+cal+(es.length<=15?'<div style="break-inside:avoid">'+etab+'</div>':etab);
 }
 function openLeaveDlg(pid,d0){
-  const p=S.personnel.find(x=>x.id===pid),mine=myPerson();
+  const p=PV().find(x=>x.id===pid),mine=myPerson();
   if(!p||!d0)return;
   if(!(AUTH.isAdmin()||(mine&&mine.id===p.id)))return toast('You can only record your own leave.');
   const ex=(p.leave||[]).find(x=>x.d===d0);
@@ -3319,7 +3432,7 @@ function openLeaveDlg(pid,d0){
   const q=x=>dg.querySelector(x),msg=m=>{q('#lv_m').textContent=m};
   const calc=()=>{
     const a=q('#lv_a').value,b=q('#lv_b').value||a,t=q('#lv_t').value;let need=false,ex=null,exF=null;
-    if(t==='Sick'&&a&&b>=a){const days=[];for(let x=a;x<=b&&days.length<=366;x=lvAdd(x,1))days.push(x);const set=new Set(days),cur=S.personnel.find(x=>x.id===pid)||p,L=(cur.leave||[]).filter(x=>!set.has(x.d));days.forEach(x=>L.push({d:x,t}));const run=lvRun(L,days);need=lvLen(run)>LV_MEDAFTER;if(need){const o=(cur.leave||[]).find(x=>run.includes(x.d)&&x.med);ex=o?o.med:null;q('#lv_medt').textContent='Sick leave of '+lvLen(run)+' working days in a row (2 or more) needs a medical document, and a fit-to-work document when the person returns to work.';const fo=(cur.leave||[]).find(x=>run.includes(x.d)&&x.fit);exF=fo?fo.fit:null}}
+    if(t==='Sick'&&a&&b>=a){const days=[];for(let x=a;x<=b&&days.length<=366;x=lvAdd(x,1))days.push(x);const set=new Set(days),cur=PV().find(x=>x.id===pid)||p,L=(cur.leave||[]).filter(x=>!set.has(x.d));days.forEach(x=>L.push({d:x,t}));const run=lvRun(L,days);need=lvLen(run)>LV_MEDAFTER;if(need){const o=(cur.leave||[]).find(x=>run.includes(x.d)&&x.med);ex=o?o.med:null;q('#lv_medt').textContent='Sick leave of '+lvLen(run)+' working days in a row (2 or more) needs a medical document, and a fit-to-work document when the person returns to work.';const fo=(cur.leave||[]).find(x=>run.includes(x.d)&&x.fit);exF=fo?fo.fit:null}}
     q('#lv_med').hidden=!need;q('#lv_cur').textContent=ex?'On file: '+ex.name+'. Choose a file only to replace it.':'';if(exF)q('#lv_fcur').textContent='Fit to work on file: '+exF.name+'. Choose a file only to replace it.';return {need,ex}};
   ['#lv_a','#lv_b','#lv_t'].forEach(i=>q(i).addEventListener('change',calc));calc();
   q('#lv_s').onclick=async()=>{
@@ -3329,7 +3442,8 @@ function openLeaveDlg(pid,d0){
     if(t&&!n)return msg('Enter a note. It is required for every leave entry.');
     const days=[];for(let x=a;x<=b&&days.length<=366;x=lvAdd(x,1))days.push(x);
     if(days.length>366)return msg('Choose a range of up to 366 days.');
-    const cur=S.personnel.find(x=>x.id===pid)||p,set=new Set(days),L=(cur.leave||[]).filter(x=>!set.has(x.d));
+    const cur=PV().find(x=>x.id===pid)||p,set=new Set(days),L=(cur.leave||[]).filter(x=>!set.has(x.d));
+    if(AUTH.staff()&&(cur.leave||[]).some(x=>set.has(x.d)&&String(x.by||'').toLowerCase()!==String(AUTH.user()||'').toLowerCase()))return msg('Some of these days were recorded by someone else. Ask the admin to change them.');
     if(t)days.forEach(x=>L.push({d:x,t,n,by:AUTH.user()||''}));
     let medNote=null;
     if(t==='Sick'){
@@ -3358,7 +3472,7 @@ function openLeaveDlg(pid,d0){
   dg.showModal();
 }
 function viewPersMax(){
-  const Y=F.plY||+today().slice(0,4),ps=[...S.personnel].sort((a,b)=>(a.name||'').localeCompare(b.name||'')),lim=lvLimits(Y);
+  const Y=F.plY||+today().slice(0,4),ps=[...PV()].sort((a,b)=>(a.name||'').localeCompare(b.name||'')),lim=lvLimits(Y);
   const head=`<h2>Rental Personnel</h2><div class="noprint">${persTabs('mx')}</div>`;
   if(!ps.length)return head+'<div class="panel"><div class="empty">Add a person first (tab 2).</div></div>';
   const tot=ps.reduce((n,p)=>n+lvStats(p,Y).total,0);
@@ -3369,7 +3483,7 @@ function viewPersMax(){
   <div class="hint">${tot} day${tot===1?'':'s'} of over-taken leave across everyone in ${Y}.</div>`;
 }
 function viewPersAll(){
-  const Y=F.plY||+today().slice(0,4),ps=[...S.personnel].sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  const Y=F.plY||+today().slice(0,4),ps=[...PV()].sort((a,b)=>(a.name||'').localeCompare(b.name||''));
   const head=`<h2>Rental Personnel</h2><div class="hint printonly">Printed ${fd(today())} · Leave in ${Y}</div><div class="noprint">${persTabs('all')}</div>`;
   if(!ps.length)return head+'<div class="panel"><div class="empty">Add a person first (tab 2).</div></div>';
   const rows=ps.map(p=>({p,st:lvStats(p,Y),os:lvOutstanding(p,Y)}));
@@ -3388,7 +3502,7 @@ async function savePersMax(){
     if(v!==''&&!(/^\d{1,3}$/.test(v)))return toast('Maximums must be whole numbers (0 or more).');
     if(v!=='')m[i.dataset.t]=+v;
   }
-  if(!S.personnel.length)return;
+  if(!PV().length)return;
   const ups=S.personnel.map(p=>[p,{leaveMax:{...(p.leaveMax&&typeof p.leaveMax==='object'?p.leaveMax:{}),[Y]:m}}]);
   if(await pSave(ups)){toast('Leave maximums for '+Y+' saved for everyone');render()}
 }
@@ -3397,32 +3511,32 @@ function viewPers(){
   const tabs=persTabs(add?'add':cer||(one&&view.back==='add')?'cer':vc||one?'vc':'view');
   let body='';
   if(one){
-    const p=S.personnel.find(x=>x.id===view.id),c=p&&view.cid?(p.certs||[]).find(x=>x.id===view.cid):null;
+    const p=PV().find(x=>x.id===view.id),c=p&&view.cid?(p.certs||[]).find(x=>x.id===view.cid):null;
     body=!p||(view.cid&&!c)?'<div class="panel"><div class="empty">That certificate is no longer on file.</div></div>':`<form class="form" id="frm" autocomplete="off"><h3>${c?'Edit':'Add'} certificate · ${esc(p.name||'—')}</h3><div id="pcerts" class="stack">${pcRow(certN++,c||{type:'Other',label:view.name||''}).replace(/<div><button[^>]*data-act="certrm"[^]*?<\/button><\/div>/,'')}</div>${c&&c.file?`<div class="hint"><button type="button" class="btn sm ghost" data-act="pcertpdf" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">View current PDF</button></div>`:''}<div class="actions"><button class="btn pri" type="submit">Save certificate</button><button class="btn ghost" type="button" data-act="${view.back==='add'?'perscert':'perscerts'}" data-id="${view.back==='add'?esc(p.id):''}">Cancel</button></div></form>`;
   } else if(vc){
-    const names=pCertNames(),sel0=names.includes(F.pcn)?F.pcn:'',pp=S.personnel.some(x=>x.id===F.pcp)?F.pcp:'',ps=F.pcs||'';
+    const names=pCertNames(),sel0=names.includes(F.pcn)?F.pcn:'',pp=PV().some(x=>x.id===F.pcp)?F.pcp:'',ps=F.pcs||'';
     const ss='font-size:16px;padding:11px 12px;border:2px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink)';
     let rows=[];
-    S.personnel.filter(p=>!pp||p.id===pp).forEach(p=>(sel0?[sel0]:names).forEach(n=>{const h=(p.certs||[]).filter(c=>certName(c)===n);if(h.length)h.forEach(c=>rows.push({p,n,c,st:certStatus(c)}));else rows.push({p,n,c:null,st:null})}));
+    PV().filter(p=>!pp||p.id===pp).forEach(p=>(sel0?[sel0]:names).forEach(n=>{const h=(p.certs||[]).filter(c=>certName(c)===n);if(h.length)h.forEach(c=>rows.push({p,n,c,st:certStatus(c)}));else rows.push({p,n,c:null,st:null})}));
     rows=rows.filter(r=>!ps||(ps==='out'?!r.c:ps==='exp'?r.c&&r.st.k==='exp':r.c&&r.st.k!=='exp')).sort((a,b)=>a.n.localeCompare(b.n)||(!a.c-!b.c)||((a.c&&a.c.expires)||'9999').localeCompare((b.c&&b.c.expires)||'9999')||(a.p.name||'').localeCompare(b.p.name||''));
     const outN=rows.filter(r=>!r.c).length;
     body=`<div class="filters"><select id="pcsel" aria-label="Name of certificate" style="${ss}"><option value="">All certificates</option>${names.map(n=>`<option ${n===sel0?'selected':''}>${esc(n)}</option>`).join('')}</select>
-    <select id="pcpers" aria-label="Personnel name" style="${ss}"><option value="">All personnel</option>${[...S.personnel].sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(x=>`<option value="${esc(x.id)}" ${x.id===pp?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
+    <select id="pcpers" aria-label="Personnel name" style="${ss}"><option value="">All personnel</option>${[...PV()].sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(x=>`<option value="${esc(x.id)}" ${x.id===pp?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
     <select id="pcstat" aria-label="Certificate status" style="${ss}"><option value="">All statuses</option><option value="valid" ${ps==='valid'?'selected':''}>Valid certificate</option><option value="out" ${ps==='out'?'selected':''}>Outstanding certificate</option><option value="exp" ${ps==='exp'?'selected':''}>Expired certificate</option></select></div>
     ${!names.length?'<div class="panel"><div class="empty">No certificates have been added yet. Use tab 3.</div></div>':`<div class="hint">${rows.length} shown · ${rows.length-outN} on file · ${outN} outstanding.</div>
     <div class="tablewrap"><table class="eqtable"><thead><tr><th>Name of certificate</th><th>Name of personnel</th><th>Employee ID #</th><th>Role</th><th>Issued</th><th>Valid until</th><th>Status</th><th>PDF</th><th class="noprint">Edit</th></tr></thead><tbody>${rows.length?rows.map(({p,n,c,st})=>!c?`<tr><td>${esc(n)}</td><td><b>${esc(p.name||'—')}</b></td><td>${esc(p.empId||'—')}</td><td>${esc(p.role||'—')}</td><td>—</td><td>—</td><td><span class="chip bad">Outstanding</span></td><td>—</td><td class="noprint"><button type="button" class="btn sm ghost" data-act="pcertedit" data-pid="${esc(p.id)}" data-name="${esc(n)}">＋ Add</button></td></tr>`:`<tr><td>${esc(n)}</td><td><b>${esc(p.name||'—')}</b></td><td>${esc(p.empId||'—')}</td><td>${esc(p.role||'—')}</td><td>${c.issued?fd(c.issued):'—'}</td><td>${c.expires?`<span class="${st.k==='exp'?'flash':''}">${fd(c.expires)}</span>`:'No expiry date'}</td><td><span class="chip ${st.cls}">${esc(st.t)}</span></td><td>${c.file?`<button type="button" class="btn sm ghost" data-act="pcertpdf" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">View PDF</button>`:'—'}</td><td class="noprint"><button type="button" class="btn sm" data-act="pcertedit" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">✎ Edit</button></td></tr>`).join(''):'<tr><td colspan="9" class="empty">Nothing matches those filters.</td></tr>'}</tbody></table></div>`}`;
   } else if(cer){
-    const ps=[...S.personnel].sort((a,b)=>(a.name||'').localeCompare(b.name||'')),p=S.personnel.find(x=>x.id===view.id);
-    body=ps.length?`<form class="form" id="frm" autocomplete="off"><h3>Add certifications</h3>${sel('pc_who','Person',[['','— choose a person —'],...ps.map(x=>[x.id,x.name+(x.empId?' · '+x.empId:'')])],view.id||'')}<div id="pc_have">${pcHave(view.id)}</div><div class="f"><span>Add new certificates</span><div id="pcerts" class="stack"></div><div><button type="button" class="btn" data-act="pcertadd">+ Add certificate</button></div></div><div class="actions"><button class="btn pri" type="submit">Save certificates</button><button class="btn ghost" type="button" data-act="pers">Cancel</button></div></form>`:'<div class="panel"><div class="empty">Add a person first (tab 2), then add their certifications here.</div></div>';
+    const ps=[...PV()].sort((a,b)=>(a.name||'').localeCompare(b.name||'')),p=PV().find(x=>x.id===view.id);
+    body=ps.length?`<form class="form" id="frm" autocomplete="off"><h3>Add certifications</h3>${AUTH.staff()?`<input type="hidden" id="pc_who" name="pc_who" value="${esc(ps[0].id)}"><div class="hint">Adding certificates for <b>${esc(ps[0].name||'')}</b></div>`:sel('pc_who','Person',[['','— choose a person —'],...ps.map(x=>[x.id,x.name+(x.empId?' · '+x.empId:'')])],view.id||'')}<div id="pc_have">${pcHave(AUTH.staff()?ps[0].id:view.id)}</div><div class="f"><span>Add new certificates</span><div id="pcerts" class="stack"></div><div><button type="button" class="btn" data-act="pcertadd">+ Add certificate</button></div></div><div class="actions"><button class="btn pri" type="submit">Save certificates</button><button class="btn ghost" type="button" data-act="pers">Cancel</button></div></form>`:'<div class="panel"><div class="empty">Add a person first (tab 2), then add their certifications here.</div></div>';
   } else if(!add){
     const q=(F.pq||'').toLowerCase(),pf=F.pf||'';
-    const all=[...S.personnel].sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+    const all=[...PV()].sort((a,b)=>(a.name||'').localeCompare(b.name||''));
     const rows=all.filter(p=>(!q||[p.name,p.role,p.empId,p.phone,p.email,p.emgName,p.emgPhone].join(' ').toLowerCase().includes(q))&&(!pf||p.role===pf)&&(!F.pvS||pStat(p)===F.pvS));
     body=`<div class="filters"><input class="f-in" id="pq" placeholder="Search name, employee ID, phone" value="${esc(F.pq||'')}" aria-label="Search rental personnel" style="font-size:16px;padding:11px 12px;border:2px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink)"><select id="pf" aria-label="Filter by type" style="font-size:16px;padding:11px 12px;border:2px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink)"><option value="">All types</option>${PROLES.map(r=>`<option ${pf===r?'selected':''}>${r}</option>`).join('')}</select>${fSel('pvS','All statuses',['Valid','Due soon','Expired','No certificates'],F.pvS||'')}</div>
     <div class="hint">${rows.length} of ${all.length} people. Click a row to open or edit.</div>
-    <div class="tablewrap"><table class="eqtable"><thead><tr><th>Name</th><th>Role</th><th>Employee ID #</th><th>Phone #</th><th>Email address</th><th>Emergency contact</th><th>Emergency contact #</th><th>Certificates</th></tr></thead><tbody>${rows.length?rows.map(p=>{const n=(p.certs||[]).length,x=pCertExp(p).length;return `<tr class="eqrow" tabindex="0" data-act="persopen" data-id="${esc(p.id)}"><td><b>${esc(p.name||'—')}</b></td><td>${esc(p.role||'—')}</td><td>${p.empId?`<span class="code">${esc(p.empId)}</span>`:'—'}</td><td>${esc(p.phone||'—')}</td><td>${esc(p.email||'—')}</td><td>${esc(p.emgName||'—')}</td><td>${esc(p.emgPhone||'—')}</td><td class="ctr">${n?`<span class="code${x?' flash':''}" title="${n} certificate${n>1?'s':''} (incl. Laing)${x?' · '+x+' expired':''}">${n}</span>`:'0'}</td></tr>`}).join(''):`<tr><td colspan="8" class="empty">${S.personnel.length?'No one matches those filters.':'No rental personnel yet. Use the Add tab.'}</td></tr>`}</tbody></table></div>`;
+    <div class="tablewrap"><table class="eqtable"><thead><tr><th>Name</th><th>Role</th><th>Employee ID #</th><th>Phone #</th><th>Email address</th><th>Emergency contact</th><th>Emergency contact #</th><th>Certificates</th></tr></thead><tbody>${rows.length?rows.map(p=>{const n=(p.certs||[]).length,x=pCertExp(p).length;return `<tr class="eqrow" tabindex="0" data-act="persopen" data-id="${esc(p.id)}"><td><b>${esc(p.name||'—')}</b></td><td>${esc(p.role||'—')}</td><td>${p.empId?`<span class="code">${esc(p.empId)}</span>`:'—'}</td><td>${esc(p.phone||'—')}</td><td>${esc(p.email||'—')}</td><td>${esc(p.emgName||'—')}</td><td>${esc(p.emgPhone||'—')}</td><td class="ctr">${n?`<span class="code${x?' flash':''}" title="${n} certificate${n>1?'s':''} (incl. Laing)${x?' · '+x+' expired':''}">${n}</span>`:'0'}</td></tr>`}).join(''):`<tr><td colspan="8" class="empty">${PV().length?'No one matches those filters.':'No rental personnel yet. Use the Add tab.'}</td></tr>`}</tbody></table></div>`;
   } else {
-    const p=view.id?S.personnel.find(x=>x.id===view.id):null,v=p||{};
+    const p=view.id?PV().find(x=>x.id===view.id):null,v=p||{};
     body=`<form class="form" id="frm" autocomplete="off"><h3>${p?'Edit '+esc(p.name):'Add rental personnel'}</h3>
     ${fld('p_name','Full name','text',v.name,'required')}${sel('p_role','Role',PROLES,v.role||'Level 1')}${fld('p_emp','Employee ID #','text',v.empId)}${fld('p_phone','Phone #','tel',v.phone)}${fld('p_email','Email address','email',v.email)}
     ${fld('p_emgn','Emergency contact name','text',v.emgName)}${fld('p_emgp','Emergency contact #','tel',v.emgPhone)}
@@ -3433,7 +3547,8 @@ function viewPers(){
   return `${vc?`<div class="noprint" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" type="button" data-act="print" aria-label="Print this page">🖨 Print</button></div>`:''}<h2>Rental Personnel</h2><div class="hint printonly">${vc?esc(persPrintName())+' · ':''}Printed ${fd(today())}</div><div class="noprint">${tabs}${persCnts()}</div>${body}`;
 }
 async function savePersCerts(f){
-  const id=val(f,'pc_who'),p=S.personnel.find(x=>x.id===id);if(!p)return toast('Choose a person.');
+  if(AUTH.staff())pcLockAll();
+  const id=val(f,'pc_who'),p=PV().find(x=>x.id===id);if(!p)return toast('Choose a person.');
   const certs=[...(p.certs||[])];let added=0,upd=0;
   for(const row of document.querySelectorAll('#pcerts .cert-row')){
     const i=row.dataset.i,r=readCert(f,i);if(r.err)return toast(r.err);
@@ -3449,7 +3564,7 @@ async function savePersCerts(f){
   if(await put('personnel',id,{...rowData(p),certs})){toast((added?added+' added':'')+(added&&upd?' · ':'')+(upd?upd+' updated':''));go('pers')}
 }
 async function savePersCert(f){
-  const p=S.personnel.find(x=>x.id===view.id);if(!p)return toast('That person is no longer on file.');
+  const p=PV().find(x=>x.id===view.id);if(!p)return toast('That person is no longer on file.');
   const certs=[...(p.certs||[])],ix=view.cid?certs.findIndex(c=>c.id===view.cid):-1;
   if(view.cid&&ix<0)return toast('That certificate is no longer on file.');
   const row=document.querySelector('#pcerts .cert-row'),i=row.dataset.i,r=readCert(f,i);if(r.err)return toast(r.err);
@@ -3465,7 +3580,7 @@ async function savePersCert(f){
 }
 async function savePers(f){
   const name=val(f,'p_name');if(!name)return toast('Enter the full name.');
-  const id=view.id||nextPers(),old=view.id?S.personnel.find(x=>x.id===id):null,oc=(old&&old.certs)||[],certs=[],keep=new Set();
+  const id=view.id||nextPers(),old=view.id?PV().find(x=>x.id===id):null,oc=(old&&old.certs)||[],certs=[],keep=new Set();
   for(const row of document.querySelectorAll('#pcerts .cert-row')){
     const i=row.dataset.i,r=readCert(f,i);if(r.err)return toast(r.err);
     const cid0=(row.closest('.pcw')||{dataset:{}}).dataset.cid,prev=cid0&&oc.find(c=>c.id===cid0);
@@ -3832,7 +3947,7 @@ const laingTxt=(c,w)=>laingLbl(c)+' '+w+(c.issueDate?' · issued '+fd(c.issueDat
 const eqByAny=id=>{const k=String(id||'').toLowerCase();return k?S.equipment.find(e=>String(e.id).toLowerCase()===k):null};
 async function laingHist(e,lines){if(!e||!lines.length)return;await put('equipment',e.id,{...e,history:hist(e,lines.join('; '))})}
 let laingBF={};
-function laingBackfill(e){const miss=laingFor(e.id).filter(c=>c.certNo&&!(e.history||[]).some(h=>String(h.t||'').includes(c.certNo)));
+function laingBackfill(e){if(AUTH.staff())return;const miss=laingFor(e.id).filter(c=>c.certNo&&!(e.history||[]).some(h=>String(h.t||'').includes(c.certNo)));
   if(!miss.length)return;const k=e.id+':'+miss.map(c=>c.id).join(',');if(laingBF[k])return;laingBF[k]=1;laingHist(e,miss.map(c=>laingTxt(c,'recorded')))}
 function laingLog(prev,next){const by=new Map(prev.map(c=>[c.id,c])),nb=new Map(next.map(c=>[c.id,c])),L=new Map();
   const add=(id,t)=>{const e=eqByAny(id);if(e){if(!L.has(e.id))L.set(e.id,[]);L.get(e.id).push(t)}};
@@ -3902,6 +4017,7 @@ function freezeFit(w){
 addEventListener('resize',()=>{const hd=document.querySelector('header.top');if(hd)document.documentElement.style.setProperty('--hdrh',hd.offsetHeight+'px');const w=document.querySelector('.freeze');if(w)freezeFit(w)});
 function render(){
   if(!booted||(db&&Object.keys(seen).length<COLS.length)){$('#app').innerHTML='<div class="panel"><div class="empty">Loading your records…</div></div>';return}
+  AUTH.resume();
   const n=view.n;
   const body={home:viewHome,list:viewList,open:viewDetail,add:viewAdd,edit:viewAdd,added:viewAdded,status:viewStatus,demob:viewDemob,skids:viewSkids,skidform:viewSkidForm,install:viewInstall,tickets:viewTickets,ticket:viewTicketForm,ticketnew:viewTicketForm,due:viewDue,storage:viewStorage,down:viewDown,restart:viewRestart,fr:viewFr,fredit:viewFrEdit,histedit:viewHistEdit,histall:viewHistAll,cert:viewCert,certsdue:viewCerts,sell:viewSell,sales:viewSales,mr:viewMr,pers:viewPers,persform:viewPers,perscert:viewPers,perscerts:viewPers,pcertedit:viewPers,persleave:viewPersLeave,persmax:viewPersMax,persall:viewPersAll,fo:viewFo,foform:viewFo,laing:viewLaing,soon:()=>`<h2>${esc(view.t||'')}</h2><div class="panel"><div class="empty">This section is not built in the tracker yet.</div></div>`}[n]();
   $('#app').innerHTML=(['home','laing'].includes(n)||/class="lc"/.test(body))?body:'<div class="lcv">'+body+'</div>';
@@ -3915,9 +4031,9 @@ function render(){
   const pq=$('#pq'); if(pq&&F.pq){pq.focus();pq.setSelectionRange(F.pq.length,F.pq.length)}
   const mq=$('#mq'); if(mq&&F.mq){mq.focus();mq.setSelectionRange(F.mq.length,F.mq.length)}
   const cq=$('#cq'); if(cq&&F.cq){cq.focus();cq.setSelectionRange(F.cq.length,F.cq.length)}
-  AUTH.apply();
+  AUTH.apply();try{pcLockAll()}catch(e){}
 }
-function go(n,o={}){if(!AUTH.allowView(n,o)){toast('Your login does not allow that page.');return}if(n==='status'&&!o.dates){const ue=eq(o.id);if(ue&&isRepair(ue.status)){const oj=openJobFor(ue.id);toast('Status is locked while the unit is in service or to be assessed. Change it from the job card.');if(oj){n='ticket';o={id:oj.id}}else{n='ticketnew';o={id:ue.id}}}}if(n==='ticketnew'){const oj=openJobFor(o.id);if(oj){toast('Job card '+oj.id+' is already open for '+o.id+'. Edit or close it before opening another.');n='ticket';o={id:oj.id}}}view={n,...o};confirmDel=false;if(n==='ticket'||n==='ticketnew'){pend={load:[],docs:[]};rem=new Set()}render();window.scrollTo(0,0)}
+function go(n,o={}){if(n==='pers'&&AUTH.staff())n='perscerts';if(!AUTH.allowView(n,o)){toast('Your login does not allow that page.');return}if(n==='status'&&!o.dates){const ue=eq(o.id);if(ue&&isRepair(ue.status)){const oj=openJobFor(ue.id);toast('Status is locked while the unit is in service or to be assessed. Change it from the job card.');if(oj){n='ticket';o={id:oj.id}}else{n='ticketnew';o={id:ue.id}}}}if(n==='ticketnew'){const oj=openJobFor(o.id);if(oj){toast('Job card '+oj.id+' is already open for '+o.id+'. Edit or close it before opening another.');n='ticket';o={id:oj.id}}}view={n,...o};confirmDel=false;if(n==='ticket'||n==='ticketnew'){pend={load:[],docs:[]};rem=new Set()}render();window.scrollTo(0,0)}
 
 /* ---------- events ---------- */
 const DEL_CODE='1068',DELACTS=new Set(['plevdel','plfrem','mrreopen','delete','fodel','logdel','mrdel','persdel','projdel','certrm','pdfrem','restore','fsload','fsreplace','msload','msreplace']),NOCONF=new Set(['plevdel','plfrem','mrreopen','certrm','pdfrem','restore','fsload','fsreplace','msload','msreplace']);
@@ -3998,10 +4114,10 @@ document.addEventListener('click',async ev=>{
   else if(a==='perscerts'){go('perscerts')}
   else if(a==='pcertedit'){if(view.n==='perscert'&&document.querySelector('#pcerts .cert-row')&&!confirm('The new certificate you started has not been saved and will be cleared.\n\nContinue to Edit?'))return;go('pcertedit',{id:b.dataset.pid,cid:id||undefined,name:b.dataset.name||'',back:b.dataset.back||''})}
   else if(a==='perscert'){go('perscert',{id:id||undefined})}
-  else if(a==='pcertadd'){$('#pcerts').insertAdjacentHTML('beforeend',pcRow(certN++))}
-  else if(a==='pcertpdf'){const p=S.personnel.find(x=>x.id===b.dataset.pid),c=p&&(p.certs||[]).find(x=>x.id===id);await showPdf('pcert/'+b.dataset.pid+'/'+id,c&&c.file?c.file.name:'certificate.pdf')}
+  else if(a==='pcertadd'){$('#pcerts').insertAdjacentHTML('beforeend',pcRow(certN++));pcLockAll()}
+  else if(a==='pcertpdf'){const p=PV().find(x=>x.id===b.dataset.pid),c=p&&(p.certs||[]).find(x=>x.id===id);await showPdf('pcert/'+b.dataset.pid+'/'+id,c&&c.file?c.file.name:'certificate.pdf')}
   else if(a==='persopen'){go('persform',{id})}
-  else if(a==='persdel'){if(!confirmDel){confirmDel=true;render();return}{const pp=S.personnel.find(x=>x.id===view.id);if(await del('personnel',view.id)){((pp&&pp.certs)||[]).forEach(c=>IDB.del('pcert/'+view.id+'/'+c.id).catch(()=>{}));((pp&&pp.leave)||[]).forEach(x=>{[x.med,x.fit].forEach(m=>{if(m&&m.key)IDB.del(m.key).catch(()=>{})})});toast('Person deleted');go('pers')}}}
+  else if(a==='persdel'){if(!confirmDel){confirmDel=true;render();return}{const pp=PV().find(x=>x.id===view.id);if(await del('personnel',view.id)){((pp&&pp.certs)||[]).forEach(c=>IDB.del('pcert/'+view.id+'/'+c.id).catch(()=>{}));((pp&&pp.leave)||[]).forEach(x=>{[x.med,x.fit].forEach(m=>{if(m&&m.key)IDB.del(m.key).catch(()=>{})})});toast('Person deleted');go('pers')}}}
   else if(a==='mrtab'){go('mr',{tab:id})}
   else if(a==='mrrecall'){document.querySelectorAll('[id^="rc"]').forEach(c=>{c.checked=true;const d=document.getElementById('rd'+c.id.slice(2));if(d&&!d.value)d.value=today()})}
   else if(a==='mrrecsave'){await saveMrRec()}
@@ -4035,6 +4151,8 @@ document.addEventListener('click',async ev=>{
   else if(a==='wladd'){const tb=document.getElementById('wl-body');if(tb){tb.insertAdjacentHTML('beforeend',wlRow('',''));const l=tb.lastElementChild.querySelector('.wlt');if(l)l.focus();wlSync()}}
   else if(a==='wlrm'){const r=b.closest('.wlrow'),tb=document.getElementById('wl-body');if(r&&tb){if(tb.children.length>1)r.remove();else{r.querySelector('.wld').value='';r.querySelector('.wlt').value=''}wlSync()}}
   else if(a==='tkt') go('ticket',{id});
+  else if(a==='staffjc'||a==='staffjcdl'){await staffJobCard(a==='staffjcdl')}
+  else if(a==='staffwl'){b.disabled=true;await staffSaveWork();b.disabled=false}
   else if(a==='storage') go('storage');
   else if(a==='histview'){F.hshow=!F.hshow;render()}
   else if(a==='histpdf'){const e=eq(F.hqe);if(e){try{await dl((F.tkV==='full'?'Full_Equipment_History_':'Equipment_History_')+String(e.id).replace(/[^\w.-]+/g,'_')+'.pdf',buildHistoryPdf(e,F.tkV==='full'),'application/pdf');toast('Equipment history PDF downloaded.')}catch(x){toast('Could not build the PDF.')}}}
@@ -4672,7 +4790,7 @@ document.addEventListener('change',ev=>{
     t.value='';refreshFiles(k);
   }
   else if(/^(ci|cv|cu)_\d+$/.test(t.id)){certPreview(t.id.slice(3))}
-  else if(/^pcs_\d+$/.test(t.id)){const i=t.id.slice(4),w=document.getElementById('pcw_'+i),n=document.getElementById('cl_'+i);if(w&&n){const nw=t.value==='__new';w.hidden=!nw;n.value=nw?'':t.value;if(nw)n.focus()}}
+  else if(/^pcs_\d+$/.test(t.id)){const i=t.id.slice(4),w=document.getElementById('pcw_'+i),n=document.getElementById('cl_'+i);if(w&&n){const nw=t.value==='__new';w.hidden=!nw;n.value=nw?'':t.value;if(nw)n.focus();pcLockAll()}}
   else if(/^ct_\d+$/.test(t.id)){const w=document.getElementById('cw_'+t.id.slice(3));if(w)w.hidden=t.value!=='Other'}
   else if(t.name==='m_pri'||t.name==='m_dreq')mrSync()
   else if(t.name==='m_link'||t.name==='m_ticket'||t.name==='m_equip'||t.name==='m_projcode'||t.name==='m_newjob')mrLink()
@@ -4862,7 +4980,7 @@ function stPdfMap(){
   S.downtime.forEach(d=>(d.photos||[]).forEach((ph,i)=>put(ph.key,['Failure Reports',d.project||'_No project',d.frNo||d.id,'Photo '+(i+1)+' - '+String(ph.name||'photo').replace(/\.[A-Za-z0-9]+$/,'')+'.jpg'])));
   S.projects.forEach(p=>(p.files||[]).forEach(f=>{const nm=String(f.name||'file').replace(/\.[A-Za-z0-9]+$/,'');put(f.key,['Projects',p.code||'_No project','Project log',f.kind==='img'?nm+'.jpg':nm+'.pdf'])}));
   S.mrs.forEach(r=>{if(r.pdf&&r.no)put('mr/'+r.no,['Material Requisitions',mrFN(r)])});
-  S.personnel.forEach(p=>{const who=(p.name||p.id||'unnamed')+(p.empId?' ('+p.empId+')':'');
+  PV().forEach(p=>{const who=(p.name||p.id||'unnamed')+(p.empId?' ('+p.empId+')':'');
     (p.certs||[]).forEach(c=>{if(c.file)put('pcert/'+p.id+'/'+c.id,['Rental Personnel',who,stCertName(c)+' - '+fn(c,'certificate.pdf')])});(p.leave||[]).forEach(x=>{if(x.med&&x.med.key)put(x.med.key,['Rental Personnel',who,'Medical documents',String(x.med.name||'medical-document.pdf')]);if(x.fit&&x.fit.key)put(x.fit.key,['Rental Personnel',who,'Fit to work documents',String(x.fit.name||'fit-to-work.pdf')])})});
   return m}
 
@@ -4908,7 +5026,7 @@ async function stBuildXlsx(files){
   const rel=k=>files[k]?[ST_ROOT,files[k]].join('/'):'';
   let recs=[];const certs=[];
   eqs.forEach(e=>(e.certs||[]).forEach(c=>certs.push({Source:'Equipment',ID:e.id,'Name / type':stType(e),Certificate:cn(c),...stFlatten(stOmit(c,'file','os','id','type','label')),'PDF file':(c.file&&c.file.name)||'','PDF saved at':rel('cert/'+e.id+'/'+c.id)})));
-  S.personnel.forEach(p=>(p.certs||[]).forEach(c=>certs.push({Source:'Personnel',ID:p.empId||'','Name / type':p.name||'',Certificate:cn(c),...stFlatten(stOmit(c,'file','id','type','label')),'PDF file':(c.file&&c.file.name)||'','PDF saved at':rel('pcert/'+p.id+'/'+c.id)})));
+  PV().forEach(p=>(p.certs||[]).forEach(c=>certs.push({Source:'Personnel',ID:p.empId||'','Name / type':p.name||'',Certificate:cn(c),...stFlatten(stOmit(c,'file','id','type','label')),'PDF file':(c.file&&c.file.name)||'','PDF saved at':rel('pcert/'+p.id+'/'+c.id)})));
   S.focerts.forEach(c=>certs.push({Source:'Standalone unit',ID:c.equipId||'','Name / type':c.equipType||'',Certificate:cn(c),...stFlatten(stOmit(c,'file','id','equipId','equipType','type','label')),'PDF file':(c.file&&c.file.name)||'','PDF saved at':rel('focert/'+c.id)}));
   sheets.push(stSheet('Certificates',certs,['Source','ID','Name / type','Certificate','make','model','serial','issued','validity','vunit','expires','insp','PDF file','PDF saved at']));
   const hist=eqs.flatMap(e=>(e.history||[]).slice().sort((a,b)=>(a.d||'').localeCompare(b.d||'')).map(h=>({'Equipment ID':e.id,'Equipment type':stType(e),'Date':h.d||'','Event':h.t||''})));

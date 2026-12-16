@@ -581,7 +581,7 @@ const AUTH=(function(){
     return r==='operator'&&OPER_ACTS.has(a)}
   function style(){if(document.getElementById('authcss'))return;const s=document.createElement('style');s.id='authcss';s.textContent='#authov{position:fixed;inset:0;z-index:99999;background:var(--bg,#EDEFF1);display:flex;align-items:center;justify-content:center;padding:16px}#authov .card,.authdlg{background:var(--surface,#fff);color:var(--ink,#11181F);border:1px solid var(--line,#D3D8DD);border-radius:12px;padding:22px;box-sizing:border-box}#authov .card{width:100%;max-width:360px}#authov h2{margin:0 0 4px;font-size:22px}#authov label,.authdlg label{display:block;font-size:13px;margin:12px 0 4px;color:var(--muted,#56616D)}#authov input,#authov select,.authdlg input,.authdlg select{width:100%;box-sizing:border-box;font-size:17px;padding:10px;border:1px solid var(--line,#D3D8DD);border-radius:8px;background:var(--surface,#fff);color:var(--ink,#11181F)}#authov button.go,.authdlg button.go{margin-top:16px;width:100%;font-size:16px;font-weight:700;padding:12px;border:0;border-radius:8px;background:var(--accent,#FFC72C);color:var(--on-accent,#11181F);cursor:pointer}.authdlg{max-width:520px;width:94%}.authdlg table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}.authdlg td,.authdlg th{padding:6px 4px;border-bottom:1px solid var(--line,#D3D8DD);text-align:left}.authdlg td button{font-size:13px;padding:4px 8px;margin-right:4px;cursor:pointer}.authdlg .row{display:flex;gap:8px}.authdlg .row>*{flex:1}#autherr,.authdlg .err{color:#b3261e;font-size:14px;min-height:18px;margin-top:8px}.authdlg .ok{color:#1b7a3a;font-size:14px;margin-top:8px}.authdlg h3{margin:18px 0 0;font-size:16px}.authbtn{white-space:nowrap}.authdlg input[type=checkbox]{width:auto;padding:0;margin:0 6px 0 0;font-size:inherit}.authdlg .secs label{display:inline-flex;align-items:center;margin:3px 14px 3px 0;font-size:13px;color:var(--ink,#11181F)}.authdlg .secs{border-bottom:1px solid var(--line,#D3D8DD);padding:2px 4px 8px}.authdlg .secs b{display:block;font-size:12px;font-weight:600;color:var(--muted,#56616D);margin:4px 0 4px}.authdlg .secgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px}.authdlg .secgrid label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--ink,#11181F)}.authdlg .secgrid select{width:auto;max-width:150px;font-size:13px;padding:3px}@media(max-width:560px){.authdlg .secgrid{grid-template-columns:1fr}}'; document.head.appendChild(s)}
   function showLogin(){style();let ov=document.getElementById('authov');if(ov)return;ov=document.createElement('div');ov.id='authov';
-    ov.innerHTML='<form class="card" autocomplete="off"><h2>Sign in</h2><div style="color:var(--muted,#56616D);font-size:14px">Laing Rental Equipment Tracker</div><label for="authu">User</label><select id="authu">'+all().map(u=>'<option>'+esc(u.n)+'</option>').join('')+'</select><label for="authp">PIN</label><input id="authp" type="password" inputmode="numeric" autocomplete="off"><div id="autherr" role="alert"></div><button class="go" type="submit">Sign in</button><div style="margin-top:10px;font-size:12px;color:var(--muted,#56616D);text-align:center">Version with OneDrive notice admin-only · 15 Dec 2026</div></form>';
+    ov.innerHTML='<form class="card" autocomplete="off"><h2>Sign in</h2><div style="color:var(--muted,#56616D);font-size:14px">Laing Rental Equipment Tracker</div><label for="authu">User</label><select id="authu">'+all().map(u=>'<option>'+esc(u.n)+'</option>').join('')+'</select><label for="authp">PIN</label><input id="authp" type="password" inputmode="numeric" autocomplete="off"><div id="autherr" role="alert"></div><button class="go" type="submit">Sign in</button><div style="margin-top:10px;font-size:12px;color:var(--muted,#56616D);text-align:center">Version with tabs frozen on phone · 16 Dec 2026</div></form>';
     document.body.appendChild(ov);{const sel=ov.querySelector('#authu');let cnt=all().length;const refresh=()=>{const l=all();if(l.length===cnt)return;cnt=l.length;const v=sel.value;sel.innerHTML=l.map(u=>'<option>'+esc(u.n)+'</option>').join('');if(find(v))sel.value=find(v).n};sel.addEventListener('focus',refresh);const iv=setInterval(()=>{if(!document.body.contains(ov))return clearInterval(iv);refresh()},1500)}const last=ssg('rytLastUser')||lsg('rytLastUser');if(last&&find(last))ov.querySelector('#authu').value=find(last).n;
     ov.querySelector('form').addEventListener('submit',ev=>{ev.preventDefault();const err=ov.querySelector('#autherr'),p=ov.querySelector('#authp');
       if(Date.now()<lockUntil){err.textContent='Too many tries. Wait '+Math.ceil((lockUntil-Date.now())/1000)+' seconds.';return}
@@ -4107,8 +4107,14 @@ function freezeTop(){
   const app=document.getElementById('app');if(!app)return;
   let root=app.firstElementChild&&app.firstElementChild.classList.contains('lcv')?app.firstElementChild:app;
   const hm=app.querySelector('.homeMain');if(hm)root=hm;
+  if(window.matchMedia('(max-width:640px)').matches){
+    const tb=root.querySelector(':scope > .tabs,:scope > [role="tablist"],:scope > * > .tabs,:scope > * > [role="tablist"]');
+    if(tb){let el=tb;while(el.parentElement&&el.parentElement!==root)el=el.parentElement;el.classList.add('freeze')}
+    return;
+  }
   const keep=el=>el.matches('h2,h3.pgt,.tabs,.cnts,.filters,.hint,.fbar,.strip,.typebar,.link.back,.actions,[role="tablist"]')||(el.tagName==='DIV'&&el.firstElementChild&&el.firstElementChild.tagName==='H2');
-  const lead=[];for(const el of root.children){if(!keep(el))break;lead.push(el)}
+  const keep2=el=>keep(el)||el.matches('label.f')||(el.classList.contains('noprint')&&!el.querySelector('table,.panel,.tablewrap,.lc'));
+  const lead=[];for(const el of root.children){if(el.tagName==='STYLE'||el.tagName==='SCRIPT')continue;if(!keep2(el))break;lead.push(el)}
   if(!lead.length)return;
   const w=document.createElement('div');w.className='freeze';root.insertBefore(w,lead[0]);lead.forEach(el=>w.appendChild(el));
   w._lead=lead;
@@ -4116,6 +4122,7 @@ function freezeTop(){
 }
 /* freeze as much of the top block as fits in about a third of the screen; the rest scrolls normally */
 function freezeFit(w){
+  if(!w._lead)return;
   const lead=w._lead||[...w.children],lim=window.innerHeight*0.38;
   const after=[...(w._out||[])];
   w.classList.remove('nofreeze');

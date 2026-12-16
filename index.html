@@ -3,7 +3,27 @@
 select,.f select,.filters select{width:auto!important;min-width:0!important;max-width:100%!important;flex:0 0 auto!important;align-self:flex-start;justify-self:start}
 label.f select,.f>select{align-self:flex-start}
 .stat select{width:auto}
-</style></head><body>
+</style><style id="mobfix">@media screen and (max-width:640px){
+table.wl,table.wl tbody,table.wl tr,table.wl td{display:block;width:100%!important;box-sizing:border-box}
+table.wl thead{display:none}
+table.wl tr.wlrow{border:1px solid var(--line);border-radius:6px;padding:8px;margin:0 0 8px}
+table.wl td{padding:4px 0!important}
+table.wl .wlt,table.wl .wld{width:100%;box-sizing:border-box}
+table.wl td.noprint{text-align:right}
+table.stk,table.stk tbody,table.stk tr,table.stk td{display:block;width:100%!important;min-width:0!important;max-width:100%;box-sizing:border-box}
+.tablewrap:has(table.stk){overflow-x:visible}
+.authbtn,#thbtn{font-size:13px!important;padding:6px 8px!important}
+table.stk thead{display:none}
+table.stk tr{border-bottom:1px solid var(--line);padding:8px 10px}
+table.stk td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:3px 0!important;border:0!important;text-align:right}
+table.stk td::before{content:attr(data-l);font-weight:600;text-align:left;color:var(--muted,#56616D);flex:0 0 38%}
+table.stk td:empty{display:none}
+table.stk td[data-l=""]::before{content:none}
+table.stk td[data-l=""]{justify-content:flex-end;flex-wrap:wrap}
+.two select,.two input{width:100%;box-sizing:border-box}
+#rvdlg{width:100vw!important;max-width:100vw!important;margin:0!important;border-radius:0!important;max-height:100vh!important;padding:14px!important}
+#rvdlg .btn{margin:2px 0}
+}</style></head><body>
 <title>Laing Rental Equipment Tracker</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
@@ -558,20 +578,20 @@ const AUTH=(function(){
     return r==='operator'&&OPER_ACTS.has(a)}
   function style(){if(document.getElementById('authcss'))return;const s=document.createElement('style');s.id='authcss';s.textContent='#authov{position:fixed;inset:0;z-index:99999;background:var(--bg,#EDEFF1);display:flex;align-items:center;justify-content:center;padding:16px}#authov .card,.authdlg{background:var(--surface,#fff);color:var(--ink,#11181F);border:1px solid var(--line,#D3D8DD);border-radius:12px;padding:22px;box-sizing:border-box}#authov .card{width:100%;max-width:360px}#authov h2{margin:0 0 4px;font-size:22px}#authov label,.authdlg label{display:block;font-size:13px;margin:12px 0 4px;color:var(--muted,#56616D)}#authov input,#authov select,.authdlg input,.authdlg select{width:100%;box-sizing:border-box;font-size:17px;padding:10px;border:1px solid var(--line,#D3D8DD);border-radius:8px;background:var(--surface,#fff);color:var(--ink,#11181F)}#authov button.go,.authdlg button.go{margin-top:16px;width:100%;font-size:16px;font-weight:700;padding:12px;border:0;border-radius:8px;background:var(--accent,#FFC72C);color:var(--on-accent,#11181F);cursor:pointer}.authdlg{max-width:520px;width:94%}.authdlg table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}.authdlg td,.authdlg th{padding:6px 4px;border-bottom:1px solid var(--line,#D3D8DD);text-align:left}.authdlg td button{font-size:13px;padding:4px 8px;margin-right:4px;cursor:pointer}.authdlg .row{display:flex;gap:8px}.authdlg .row>*{flex:1}#autherr,.authdlg .err{color:#b3261e;font-size:14px;min-height:18px;margin-top:8px}.authdlg .ok{color:#1b7a3a;font-size:14px;margin-top:8px}.authdlg h3{margin:18px 0 0;font-size:16px}.authbtn{white-space:nowrap}.authdlg input[type=checkbox]{width:auto;padding:0;margin:0 6px 0 0;font-size:inherit}.authdlg .secs label{display:inline-flex;align-items:center;margin:3px 14px 3px 0;font-size:13px;color:var(--ink,#11181F)}.authdlg .secs{border-bottom:1px solid var(--line,#D3D8DD);padding:2px 4px 8px}.authdlg .secs b{display:block;font-size:12px;font-weight:600;color:var(--muted,#56616D);margin:4px 0 4px}.authdlg .secgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px}.authdlg .secgrid label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--ink,#11181F)}.authdlg .secgrid select{width:auto;max-width:150px;font-size:13px;padding:3px}@media(max-width:560px){.authdlg .secgrid{grid-template-columns:1fr}}'; document.head.appendChild(s)}
   function showLogin(){style();let ov=document.getElementById('authov');if(ov)return;ov=document.createElement('div');ov.id='authov';
-    ov.innerHTML='<form class="card" autocomplete="off"><h2>Sign in</h2><div style="color:var(--muted,#56616D);font-size:14px">Laing Rental Equipment Tracker</div><label for="authu">User</label><select id="authu">'+all().map(u=>'<option>'+esc(u.n)+'</option>').join('')+'</select><label for="authp">PIN</label><input id="authp" type="password" inputmode="numeric" autocomplete="off"><div id="autherr" role="alert"></div><button class="go" type="submit">Sign in</button><div style="margin-top:10px;font-size:12px;color:var(--muted,#56616D);text-align:center">Version with admin review · 15 Dec 2026</div></form>';
+    ov.innerHTML='<form class="card" autocomplete="off"><h2>Sign in</h2><div style="color:var(--muted,#56616D);font-size:14px">Laing Rental Equipment Tracker</div><label for="authu">User</label><select id="authu">'+all().map(u=>'<option>'+esc(u.n)+'</option>').join('')+'</select><label for="authp">PIN</label><input id="authp" type="password" inputmode="numeric" autocomplete="off"><div id="autherr" role="alert"></div><button class="go" type="submit">Sign in</button><div style="margin-top:10px;font-size:12px;color:var(--muted,#56616D);text-align:center">Version with no OneDrive prompt for personnel · 15 Dec 2026</div></form>';
     document.body.appendChild(ov);{const sel=ov.querySelector('#authu');let cnt=all().length;const refresh=()=>{const l=all();if(l.length===cnt)return;cnt=l.length;const v=sel.value;sel.innerHTML=l.map(u=>'<option>'+esc(u.n)+'</option>').join('');if(find(v))sel.value=find(v).n};sel.addEventListener('focus',refresh);const iv=setInterval(()=>{if(!document.body.contains(ov))return clearInterval(iv);refresh()},1500)}const last=ssg('rytLastUser')||lsg('rytLastUser');if(last&&find(last))ov.querySelector('#authu').value=find(last).n;
     ov.querySelector('form').addEventListener('submit',ev=>{ev.preventDefault();const err=ov.querySelector('#autherr'),p=ov.querySelector('#authp');
       if(Date.now()<lockUntil){err.textContent='Too many tries. Wait '+Math.ceil((lockUntil-Date.now())/1000)+' seconds.';return}
       const u=find(ov.querySelector('#authu').value);if(u&&u.h===hash(u.n,u.pers?p.value.trim().toLowerCase():p.value.trim())){fails=0;signIn(u)}else{fails++;if(fails>=5){lockUntil=Date.now()+30000;fails=0;err.textContent='Too many tries. Wait 30 seconds.'}else err.textContent='Wrong PIN.';p.value='';p.focus()}});
     setTimeout(()=>ov.querySelector('#authp').focus(),50)}
-  function signIn(u){cur={n:u.n,r:u.r,k:JSON.stringify([u.p,u.a]),pers:!!u.pers};sss('rytSess',JSON.stringify({n:u.n,h:u.h}));lss('rytLastUser',u.n);const ov=document.getElementById('authov');if(ov)ov.remove();if(typeof go==='function'){try{go('home')}catch(e){}}showAccess();if(u.r==='admin')setTimeout(()=>{try{rvOpen(true)}catch(e){}},400)}
+  function signIn(u){cur={n:u.n,r:u.r,k:JSON.stringify([u.p,u.a]),pers:!!u.pers};sss('rytSess',JSON.stringify({n:u.n,h:u.h}));lss('rytLastUser',u.n);const ov=document.getElementById('authov');if(ov)ov.remove();if(typeof go==='function'){try{go('home')}catch(e){}}showAccess();if(u.r==='admin')setTimeout(()=>{try{rvOpen(true)}catch(e){}},400);if(staff()){try{if(typeof msSigned==='function'&&msSigned())msSignOut()}catch(e){}}else if(u.r==='admin'){try{if(typeof msAutoSignIn==='function')msAutoSignIn()}catch(e){}}}
   function signOut(){cur=null;sss('rytSess',null);try{render()}catch(e){}showLogin()}
   function restore(){try{const s=JSON.parse(ssg('rytSess')||'null');if(s){const u=find(s.n);if(u&&u.h===s.h){cur={n:u.n,r:u.r,k:JSON.stringify([u.p,u.a]),pers:!!u.pers};return true}}}catch(e){}return false}
   function apply(){style();if(!cur&&restore()){const ov=document.getElementById('authov');if(ov)ov.remove()}const d=document.documentElement;d.dataset.role=role();
     if(!cur){showLogin();return}
     if(!document.getElementById('acctbtn')){const t=document.getElementById('thbtn');if(t){const b=document.createElement('button');b.className=t.className+' authbtn';b.id='acctbtn';b.type='button';b.title='Account and PIN';t.parentNode.insertBefore(b,t);const o=document.createElement('button');o.className=t.className+' authbtn';o.id='outbtn';o.type='button';o.textContent='Sign out';t.parentNode.insertBefore(o,t)}}
     const ab=document.getElementById('acctbtn');if(ab)ab.textContent=cur.n+' · '+roleLabel();
-    {let rb=document.getElementById('rvbtn');const n=cur.r==='admin'&&typeof rvCount==='function'?rvCount():0;if(n&&!rb&&ab){rb=document.createElement('button');rb.className=ab.className;rb.id='rvbtn';rb.type='button';ab.parentNode.insertBefore(rb,ab)}if(rb){if(n)rb.textContent='Review changes ('+n+')';else rb.remove()}}
+    {let rb=document.getElementById('rvbtn');const n=cur.r==='admin'&&typeof rvCount==='function'?rvCount():0;if(n&&!rb&&ab){rb=document.createElement('button');rb.className=ab.className;rb.id='rvbtn';rb.type='button';ab.parentNode.style.flexWrap='wrap';ab.parentNode.insertBefore(rb,ab)}if(rb){if(n)rb.textContent='Review changes ('+n+')';else rb.remove()}}
     document.querySelectorAll('[data-act]').forEach(el=>{if(!allowAct(el.dataset.act,el)){el.style.display='none'}});
     if(erole(curSec())==='viewer'){document.querySelectorAll('#frm input,#frm select,#frm textarea').forEach(el=>{el.disabled=true});document.querySelectorAll('#frm button[type=submit],#frm button:not([type]),#frm input[type=file]').forEach(el=>{el.style.display='none'});
       if(!document.getElementById('vbanner')){const m=document.getElementById('app');if(m&&document.getElementById('frm')){const x=document.createElement('div');x.id='vbanner';x.className='notice';x.textContent='View only. Your login cannot change records.';m.insertBefore(x,m.firstChild)}}}}
@@ -1696,7 +1716,7 @@ function staffTicket(){
   const done=String(t.workLog||'').split('\n').map((ln,i)=>({ln,i})).filter(x=>x.ln.trim()&&!gone.has(x.ln.trim())).map(x=>({...(jcWorkRows(x.ln,'')[0]||{d:'',t:x.ln}),i:x.i,own:x.ln.trim().endsWith(' - work reported by '+me)}));
   return `${back}<h2>Job card ${esc(jcDisp(t.id))}</h2><div class="actions noprint"><button class="btn pri" type="button" data-act="staffjc">View job card</button><button class="btn" type="button" data-act="staffjcdl">Download job card (PDF)</button></div><div class="hint"><b>${esc(label(e))}</b> · ${esc(t.equip)} · ${esc(t.type||'')} ${esc(t.level||'')} · Opened ${fd(t.opened)}</div>
   ${t.desc?`<div class="panel" style="padding:12px"><b>Work description / fault</b><div>${esc(t.desc)}</div></div>`:''}
-  ${done.length?`<h3>Already recorded</h3><div class="tablewrap"><table class="eqtable"><thead><tr><th>Date</th><th>Description of work completed</th><th></th></tr></thead><tbody>${done.map(r=>`<tr><td>${r.d?fd(r.d):'—'}</td><td>${esc(r.t)}</td><td>${r.own?`<button type="button" class="btn sm danger" data-act="staffrmwl" data-i="${r.i}">Delete</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:''}
+  ${done.length?`<h3>Already recorded</h3><div class="tablewrap"><table class="eqtable stk"><thead><tr><th>Date</th><th>Description of work completed</th><th></th></tr></thead><tbody>${done.map(r=>`<tr><td>${r.d?fd(r.d):'—'}</td><td>${esc(r.t)}</td><td>${r.own?`<button type="button" class="btn sm danger" data-act="staffrmwl" data-i="${r.i}">Delete</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:''}
   ${e.type==='Fuel Tanks'?'':`<h3>Pre-mobilization / function tests</h3><div class="hint">All five must be Yes or N/A before the unit can go back to the field.</div><div class="two">${CHECKS.map(([k,l])=>sel('c_'+k,l,[['','Not done'],'Yes','No','N/A'],(t.checks||{})[k]||'')).join('')}</div>`}
   <div class="form">${SLOTS.map(([k,l])=>`<div class="f"><span>${l} (PDF or picture, up to 15 MB each)</span><div id="fl_${k}" class="stack" style="gap:6px">${fileList(k,t)}</div><input id="f_${k}" type="file" accept="application/pdf,.pdf,image/*" multiple></div>`).join('')}
   <div class="f"><span>Add work completed</span><div class="tablewrap"><table class="wl" style="width:100%;border-collapse:collapse"><thead><tr><th style="width:170px;text-align:left">DATE</th><th style="text-align:left">DESCRIPTION OF WORK COMPLETED</th><th style="width:44px"></th></tr></thead><tbody id="wl-body">${wlRow(today(),'')}</tbody></table></div>
@@ -1736,6 +1756,7 @@ async function staffSaveWork(){
   if(await put('tickets',t.id,data)){toast('Saved');go('ticket',{id:t.id})}
 }
 /* ---------- Admin review of changes made by rental personnel ---------- */
+function stkLabels(root){(root||document).querySelectorAll('table.stk').forEach(t=>{const h=[...t.querySelectorAll('thead th')].map(x=>x.textContent.trim());t.querySelectorAll('tbody tr').forEach(r=>[...r.children].forEach((c,i)=>{c.dataset.l=h[i]||''}))})}
 function rvPending(){const L=[];(S.personnel||[]).forEach(p=>(p.rv||[]).forEach(e=>L.push({col:'personnel',rec:p,e})));(S.tickets||[]).forEach(t=>(t.rv||[]).forEach(e=>L.push({col:'tickets',rec:t,e})));return L.sort((a,b)=>String(a.e.at||'').localeCompare(String(b.e.at||'')))}
 const rvCount=()=>{try{return rvPending().length}catch(e){return 0}};
 async function rvResolve(col,rid,eid,ok){
@@ -1770,8 +1791,8 @@ function rvOpen(auto){
   const where=x=>x.col==='personnel'?esc(x.rec.name||x.rec.id):'Job card '+esc(jcDisp(x.rec.id))+' · '+esc(x.rec.equip||'');
   const btn=(x)=>{const a=x.e.a,ids=`data-col="${x.col}" data-rec="${esc(x.rec.id)}" data-e="${esc(x.e.id)}"`,B=(ok,t,cls)=>`<button type="button" class="btn sm ${cls||''}" data-rv="${ok}" ${ids}>${t}</button>`;
     return a==='add'?B(1,'Keep','pri')+' '+B(0,'Delete','danger'):a==='edit'?B(1,'Keep','pri')+' '+B(0,'Undo change','danger'):B(1,'Delete permanently','danger')+' '+B(0,'Restore','pri')};
-  dg.innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><b style="font-size:18px">Review changes by rental personnel (${L.length})</b><button type="button" class="btn sm" id="rvx">Close</button></div><div style="color:var(--muted,#56616D);font-size:14px;margin:6px 0 10px">Check each item. <b>Keep</b> accepts it. For items personnel deleted, <b>Delete permanently</b> removes it for good and <b>Restore</b> puts it back on their screen.</div><div class="tablewrap"><table class="eqtable"><thead><tr><th>When</th><th>Who</th><th>Where</th><th>What</th><th>Information</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(String(x.e.at||'').slice(0,16).replace('T',' '))}</td><td>${esc(x.e.by||'')}</td><td>${where(x)}</td><td><span class="chip ${x.e.a==='del'?'bad':x.e.a==='edit'?'warn':'info'}">${AL[x.e.a]} · ${KL[x.e.k]||x.e.k}</span></td><td>${esc(x.e.txt||'')}</td><td style="white-space:nowrap">${btn(x)}</td></tr>`).join('')}</tbody></table></div>`;
-  document.body.appendChild(dg);
+  dg.innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><b style="font-size:18px">Review changes by rental personnel (${L.length})</b><button type="button" class="btn sm" id="rvx">Close</button></div><div style="color:var(--muted,#56616D);font-size:14px;margin:6px 0 10px">Check each item. <b>Keep</b> accepts it. For items personnel deleted, <b>Delete permanently</b> removes it for good and <b>Restore</b> puts it back on their screen.</div><div class="tablewrap"><table class="eqtable stk"><thead><tr><th>When</th><th>Who</th><th>Where</th><th>What</th><th>Information</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(String(x.e.at||'').slice(0,16).replace('T',' '))}</td><td>${esc(x.e.by||'')}</td><td>${where(x)}</td><td><span class="chip ${x.e.a==='del'?'bad':x.e.a==='edit'?'warn':'info'}">${AL[x.e.a]} · ${KL[x.e.k]||x.e.k}</span></td><td>${esc(x.e.txt||'')}</td><td style="white-space:nowrap">${btn(x)}</td></tr>`).join('')}</tbody></table></div>`;
+  document.body.appendChild(dg);stkLabels(dg);
   dg.addEventListener('close',()=>dg.remove());
   dg.querySelector('#rvx').onclick=()=>dg.close();
   dg.addEventListener('click',async ev=>{const b=ev.target.closest('[data-rv]');if(!b)return;b.disabled=true;
@@ -3469,7 +3490,7 @@ function printPage(){
 function pcHave(id){
   const p=PV().find(x=>x.id===id);if(!p)return '';
   const cs=[...(p.certs||[])].sort((a,b)=>certName(a).localeCompare(certName(b)));
-  return `<div class="f"><span>Certificates already on file (${cs.length})</span>${cs.length?`<div class="tablewrap"><table class="eqtable"><thead><tr><th>Certificate</th><th>Issued</th><th>Valid until</th><th>Status</th><th>PDF</th><th>Edit</th></tr></thead><tbody>${cs.map(c=>{const t=certStatus(c);return `<tr><td><b>${esc(certName(c))}</b></td><td>${c.issued?fd(c.issued):'—'}</td><td>${c.expires?fd(c.expires):'No expiry date'}</td><td><span class="chip ${t.cls}">${esc(t.t)}</span></td><td>${c.file?`<button type="button" class="btn sm ghost" data-act="pcertpdf" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">View PDF</button>`:'—'}</td><td><button type="button" class="btn sm" data-act="pcertedit" data-pid="${esc(p.id)}" data-id="${esc(c.id)}" data-back="add">✎ Edit</button></td></tr>`}).join('')}</tbody></table></div>`:'<div class="hint">No certificates on file for this person yet.</div>'}</div>`;
+  return `<div class="f"><span>Certificates already on file (${cs.length})</span>${cs.length?`<div class="tablewrap"><table class="eqtable stk"><thead><tr><th>Certificate</th><th>Issued</th><th>Valid until</th><th>Status</th><th>PDF</th><th>Edit</th></tr></thead><tbody>${cs.map(c=>{const t=certStatus(c);return `<tr><td><b>${esc(certName(c))}</b></td><td>${c.issued?fd(c.issued):'—'}</td><td>${c.expires?fd(c.expires):'No expiry date'}</td><td><span class="chip ${t.cls}">${esc(t.t)}</span></td><td>${c.file?`<button type="button" class="btn sm ghost" data-act="pcertpdf" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">View PDF</button>`:'—'}</td><td><button type="button" class="btn sm" data-act="pcertedit" data-pid="${esc(p.id)}" data-id="${esc(c.id)}" data-back="add">✎ Edit</button></td></tr>`}).join('')}</tbody></table></div>`:'<div class="hint">No certificates on file for this person yet.</div>'}</div>`;
 }
 function viewPersLeave(){
   const adm=AUTH.isAdmin(),mine=myPerson(),nav=AUTH.allowView('pers');
@@ -3608,10 +3629,10 @@ function viewPers(){
     rows=rows.filter(r=>!ps||(ps==='out'?!r.c:ps==='exp'?r.c&&r.st.k==='exp':r.c&&r.st.k!=='exp')).sort((a,b)=>a.n.localeCompare(b.n)||(!a.c-!b.c)||((a.c&&a.c.expires)||'9999').localeCompare((b.c&&b.c.expires)||'9999')||(a.p.name||'').localeCompare(b.p.name||''));
     const outN=rows.filter(r=>!r.c).length;
     body=`<div class="filters"><select id="pcsel" aria-label="Name of certificate" style="${ss}"><option value="">All certificates</option>${names.map(n=>`<option ${n===sel0?'selected':''}>${esc(n)}</option>`).join('')}</select>
-    <select id="pcpers" aria-label="Personnel name" style="${ss}"><option value="">All personnel</option>${[...PV()].sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(x=>`<option value="${esc(x.id)}" ${x.id===pp?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
+    <select id="pcpers" ${AUTH.staff()?'hidden':''} aria-label="Personnel name" style="${ss}"><option value="">All personnel</option>${[...PV()].sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(x=>`<option value="${esc(x.id)}" ${x.id===pp?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
     <select id="pcstat" aria-label="Certificate status" style="${ss}"><option value="">All statuses</option><option value="valid" ${ps==='valid'?'selected':''}>Valid certificate</option><option value="out" ${ps==='out'?'selected':''}>Outstanding certificate</option><option value="exp" ${ps==='exp'?'selected':''}>Expired certificate</option></select></div>
     ${!names.length?'<div class="panel"><div class="empty">No certificates have been added yet. Use tab 3.</div></div>':`<div class="hint">${rows.length} shown · ${rows.length-outN} on file · ${outN} outstanding.</div>
-    <div class="tablewrap"><table class="eqtable"><thead><tr><th>Name of certificate</th><th>Name of personnel</th><th>Employee ID #</th><th>Role</th><th>Issued</th><th>Valid until</th><th>Status</th><th>PDF</th><th class="noprint">Edit</th></tr></thead><tbody>${rows.length?rows.map(({p,n,c,st})=>!c?`<tr><td>${esc(n)}</td><td><b>${esc(p.name||'—')}</b></td><td>${esc(p.empId||'—')}</td><td>${esc(p.role||'—')}</td><td>—</td><td>—</td><td><span class="chip bad">Outstanding</span></td><td>—</td><td class="noprint"><button type="button" class="btn sm ghost" data-act="pcertedit" data-pid="${esc(p.id)}" data-name="${esc(n)}">＋ Add</button></td></tr>`:`<tr><td>${esc(n)}</td><td><b>${esc(p.name||'—')}</b></td><td>${esc(p.empId||'—')}</td><td>${esc(p.role||'—')}</td><td>${c.issued?fd(c.issued):'—'}</td><td>${c.expires?`<span class="${st.k==='exp'?'flash':''}">${fd(c.expires)}</span>`:'No expiry date'}</td><td><span class="chip ${st.cls}">${esc(st.t)}</span></td><td>${c.file?`<button type="button" class="btn sm ghost" data-act="pcertpdf" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">View PDF</button>`:'—'}</td><td class="noprint"><button type="button" class="btn sm" data-act="pcertedit" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">✎ Edit</button>${AUTH.staff()?` <button type="button" class="btn sm danger" data-act="pcertdel" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">Delete</button>`:''}</td></tr>`).join(''):'<tr><td colspan="9" class="empty">Nothing matches those filters.</td></tr>'}</tbody></table></div>`}`;
+    <div class="tablewrap"><table class="eqtable stk"><thead><tr><th>Name of certificate</th><th>Name of personnel</th><th>Employee ID #</th><th>Role</th><th>Issued</th><th>Valid until</th><th>Status</th><th>PDF</th><th class="noprint">Edit</th></tr></thead><tbody>${rows.length?rows.map(({p,n,c,st})=>!c?`<tr><td>${esc(n)}</td><td><b>${esc(p.name||'—')}</b></td><td>${esc(p.empId||'—')}</td><td>${esc(p.role||'—')}</td><td>—</td><td>—</td><td><span class="chip bad">Outstanding</span></td><td>—</td><td class="noprint"><button type="button" class="btn sm ghost" data-act="pcertedit" data-pid="${esc(p.id)}" data-name="${esc(n)}">＋ Add</button></td></tr>`:`<tr><td>${esc(n)}</td><td><b>${esc(p.name||'—')}</b></td><td>${esc(p.empId||'—')}</td><td>${esc(p.role||'—')}</td><td>${c.issued?fd(c.issued):'—'}</td><td>${c.expires?`<span class="${st.k==='exp'?'flash':''}">${fd(c.expires)}</span>`:'No expiry date'}</td><td><span class="chip ${st.cls}">${esc(st.t)}</span></td><td>${c.file?`<button type="button" class="btn sm ghost" data-act="pcertpdf" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">View PDF</button>`:'—'}</td><td class="noprint"><button type="button" class="btn sm" data-act="pcertedit" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">✎ Edit</button>${AUTH.staff()?` <button type="button" class="btn sm danger" data-act="pcertdel" data-pid="${esc(p.id)}" data-id="${esc(c.id)}">Delete</button>`:''}</td></tr>`).join(''):'<tr><td colspan="9" class="empty">Nothing matches those filters.</td></tr>'}</tbody></table></div>`}`;
   } else if(cer){
     const ps=[...PV()].sort((a,b)=>(a.name||'').localeCompare(b.name||'')),p=PV().find(x=>x.id===view.id);
     body=ps.length?`<form class="form" id="frm" autocomplete="off"><h3>Add certifications</h3>${AUTH.staff()?`<input type="hidden" id="pc_who" name="pc_who" value="${esc(ps[0].id)}"><div class="hint">Adding certificates for <b>${esc(ps[0].name||'')}</b></div>`:sel('pc_who','Person',[['','— choose a person —'],...ps.map(x=>[x.id,x.name+(x.empId?' · '+x.empId:'')])],view.id||'')}<div id="pc_have">${pcHave(AUTH.staff()?ps[0].id:view.id)}</div><div class="f"><span>Add new certificates</span><div id="pcerts" class="stack"></div><div><button type="button" class="btn" data-act="pcertadd">+ Add certificate</button></div></div><div class="actions"><button class="btn pri" type="submit">Save certificates</button><button class="btn ghost" type="button" data-act="pers">Cancel</button></div></form>`:'<div class="panel"><div class="empty">Add a person first (tab 2), then add their certifications here.</div></div>';
@@ -4118,7 +4139,7 @@ function render(){
   const pq=$('#pq'); if(pq&&F.pq){pq.focus();pq.setSelectionRange(F.pq.length,F.pq.length)}
   const mq=$('#mq'); if(mq&&F.mq){mq.focus();mq.setSelectionRange(F.mq.length,F.mq.length)}
   const cq=$('#cq'); if(cq&&F.cq){cq.focus();cq.setSelectionRange(F.cq.length,F.cq.length)}
-  AUTH.apply();try{pcLockAll()}catch(e){}
+  AUTH.apply();try{pcLockAll()}catch(e){}try{stkLabels()}catch(e){}
 }
 function go(n,o={}){if(n==='pers'&&AUTH.staff())n='perscerts';if(!AUTH.allowView(n,o)){toast('Your login does not allow that page.');return}if(n==='status'&&!o.dates){const ue=eq(o.id);if(ue&&isRepair(ue.status)){const oj=openJobFor(ue.id);toast('Status is locked while the unit is in service or to be assessed. Change it from the job card.');if(oj){n='ticket';o={id:oj.id}}else{n='ticketnew';o={id:ue.id}}}}if(n==='ticketnew'){const oj=openJobFor(o.id);if(oj){toast('Job card '+oj.id+' is already open for '+o.id+'. Edit or close it before opening another.');n='ticket';o={id:oj.id}}}view={n,...o};confirmDel=false;if(n==='ticket'||n==='ticketnew'){pend={load:[],docs:[]};rem=new Set()}render();window.scrollTo(0,0)}
 
@@ -5565,7 +5586,7 @@ async function fsInit(){
   }catch(e){FS.err=fsErr(e)}
   render();
 }
-function fsBanner(){return xlBanner()+fsBanner0()+jclBanner()}
+function fsBanner(){return AUTH.staff()?'':xlBanner()+fsBanner0()+jclBanner()}
 function fsBanner0(){
   if(!fsOK()||!FS.dir)return '';
   if(!FS.ok)return `<div class="notice">The OneDrive folder is disconnected. <button class="btn sm" data-act="fsreconnect">Reconnect</button></div>`;
@@ -5800,7 +5821,7 @@ const msSigned=()=>!!(MS.cid&&lsGet('rytMsRefresh'));
 const msB64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const msHasLocal=()=>COLS.some(c=>(S[c]||[]).length);
 function msAutoSignIn(){
-  if(!MS.cid||!msHosted())return false;
+  if(!MS.cid||!msHosted()||!AUTH.isAdmin())return false;
   try{if(sessionStorage.getItem('rytMsAuto'))return false;sessionStorage.setItem('rytMsAuto','1')}catch(e){return false}
   msSignIn(true);return true;
 }
@@ -5903,6 +5924,7 @@ async function msInit(){
   render();
 }
 function msBanner(){
+  if(AUTH.staff())return '';
   if(!MS.cid||!lsGet('rytMsRefresh')&&!MS.err)return '';
   if(!MS.ok)return `<div class="notice">${esc(MS.err||'Your Microsoft sign-in has expired.')} <button class="btn sm" data-act="mssignin">Sign in</button></div>`;
   if(MS.newer)return `<div class="notice">Newer data is in your OneDrive. <button class="btn sm" data-act="storage">Review</button></div>`;

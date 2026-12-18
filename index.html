@@ -581,13 +581,13 @@ const AUTH=(function(){
     return r==='operator'&&OPER_ACTS.has(a)}
   function style(){if(document.getElementById('authcss'))return;const s=document.createElement('style');s.id='authcss';s.textContent='#authov{position:fixed;inset:0;z-index:99999;background:var(--bg,#EDEFF1);display:flex;align-items:center;justify-content:center;padding:16px}#authov .card,.authdlg{background:var(--surface,#fff);color:var(--ink,#11181F);border:1px solid var(--line,#D3D8DD);border-radius:12px;padding:22px;box-sizing:border-box}#authov .card{width:100%;max-width:360px}#authov h2{margin:0 0 4px;font-size:22px}#authov label,.authdlg label{display:block;font-size:13px;margin:12px 0 4px;color:var(--muted,#56616D)}#authov input,#authov select,.authdlg input,.authdlg select{width:100%;box-sizing:border-box;font-size:17px;padding:10px;border:1px solid var(--line,#D3D8DD);border-radius:8px;background:var(--surface,#fff);color:var(--ink,#11181F)}#authov button.go,.authdlg button.go{margin-top:16px;width:100%;font-size:16px;font-weight:700;padding:12px;border:0;border-radius:8px;background:var(--accent,#FFC72C);color:var(--on-accent,#11181F);cursor:pointer}.authdlg{max-width:520px;width:94%}.authdlg table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}.authdlg td,.authdlg th{padding:6px 4px;border-bottom:1px solid var(--line,#D3D8DD);text-align:left}.authdlg td button{font-size:13px;padding:4px 8px;margin-right:4px;cursor:pointer}.authdlg .row{display:flex;gap:8px}.authdlg .row>*{flex:1}#autherr,.authdlg .err{color:#b3261e;font-size:14px;min-height:18px;margin-top:8px}.authdlg .ok{color:#1b7a3a;font-size:14px;margin-top:8px}.authdlg h3{margin:18px 0 0;font-size:16px}.authbtn{white-space:nowrap}.authdlg input[type=checkbox]{width:auto;padding:0;margin:0 6px 0 0;font-size:inherit}.authdlg .secs label{display:inline-flex;align-items:center;margin:3px 14px 3px 0;font-size:13px;color:var(--ink,#11181F)}.authdlg .secs{border-bottom:1px solid var(--line,#D3D8DD);padding:2px 4px 8px}.authdlg .secs b{display:block;font-size:12px;font-weight:600;color:var(--muted,#56616D);margin:4px 0 4px}.authdlg .secgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px}.authdlg .secgrid label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--ink,#11181F)}.authdlg .secgrid select{width:auto;max-width:150px;font-size:13px;padding:3px}@media(max-width:560px){.authdlg .secgrid{grid-template-columns:1fr}}'; document.head.appendChild(s)}
   function showLogin(){style();let ov=document.getElementById('authov');if(ov)return;ov=document.createElement('div');ov.id='authov';
-    ov.innerHTML='<form class="card" autocomplete="off"><h2>Sign in</h2><div style="color:var(--muted,#56616D);font-size:14px">Laing Rental Equipment Tracker</div><label for="authu">User</label><select id="authu">'+all().map(u=>'<option>'+esc(u.n)+'</option>').join('')+'</select><label for="authp">PIN</label><input id="authp" type="password" inputmode="numeric" autocomplete="off"><div id="autherr" role="alert"></div><button class="go" type="submit">Sign in</button><div style="margin-top:10px;font-size:12px;color:var(--muted,#56616D);text-align:center">Version with tabs frozen on phone · 16 Dec 2026</div></form>';
+    ov.innerHTML='<form class="card" autocomplete="off"><h2>Sign in</h2><div style="color:var(--muted,#56616D);font-size:14px">Laing Rental Equipment Tracker</div><label for="authu">User</label><select id="authu">'+all().map(u=>'<option>'+esc(u.n)+'</option>').join('')+'</select><label for="authp">PIN</label><input id="authp" type="password" inputmode="numeric" autocomplete="off"><div id="autherr" role="alert"></div><button class="go" type="submit">Sign in</button><div style="margin-top:10px;font-size:12px;color:var(--muted,#56616D);text-align:center">Version with OneDrive sign-in notice only on web address · 17 Dec 2026</div></form>';
     document.body.appendChild(ov);{const sel=ov.querySelector('#authu');let cnt=all().length;const refresh=()=>{const l=all();if(l.length===cnt)return;cnt=l.length;const v=sel.value;sel.innerHTML=l.map(u=>'<option>'+esc(u.n)+'</option>').join('');if(find(v))sel.value=find(v).n};sel.addEventListener('focus',refresh);const iv=setInterval(()=>{if(!document.body.contains(ov))return clearInterval(iv);refresh()},1500)}const last=ssg('rytLastUser')||lsg('rytLastUser');if(last&&find(last))ov.querySelector('#authu').value=find(last).n;
     ov.querySelector('form').addEventListener('submit',ev=>{ev.preventDefault();const err=ov.querySelector('#autherr'),p=ov.querySelector('#authp');
       if(Date.now()<lockUntil){err.textContent='Too many tries. Wait '+Math.ceil((lockUntil-Date.now())/1000)+' seconds.';return}
       const u=find(ov.querySelector('#authu').value);if(u&&u.h===hash(u.n,u.pers?p.value.trim().toLowerCase():p.value.trim())){fails=0;signIn(u)}else{fails++;if(fails>=5){lockUntil=Date.now()+30000;fails=0;err.textContent='Too many tries. Wait 30 seconds.'}else err.textContent='Wrong PIN.';p.value='';p.focus()}});
     setTimeout(()=>ov.querySelector('#authp').focus(),50)}
-  function signIn(u){cur={n:u.n,r:u.r,k:JSON.stringify([u.p,u.a]),pers:!!u.pers};sss('rytSess',JSON.stringify({n:u.n,h:u.h}));lss('rytLastUser',u.n);const ov=document.getElementById('authov');if(ov)ov.remove();if(typeof go==='function'){try{go('home')}catch(e){}}showAccess();if(u.r==='admin')setTimeout(()=>{try{rvOpen(true)}catch(e){}},400);if(staff()){try{if(typeof msSigned==='function'&&msSigned())msSignOut()}catch(e){}}else if(u.r==='admin'){try{if(typeof msAutoSignIn==='function')msAutoSignIn()}catch(e){}}}
+  function signIn(u){cur={n:u.n,r:u.r,k:JSON.stringify([u.p,u.a]),pers:!!u.pers};sss('rytSess',JSON.stringify({n:u.n,h:u.h}));lss('rytLastUser',u.n);const ov=document.getElementById('authov');if(ov)ov.remove();if(typeof go==='function'){try{go('home')}catch(e){}}showAccess();if(u.r==='admin')setTimeout(()=>{try{rvOpen(true)}catch(e){}},400);if(u.r==='admin')setTimeout(()=>{try{frHistFix().then(n=>{if(n)render()})}catch(e){}},900);if(staff()){try{if(typeof msSigned==='function'&&msSigned())msSignOut()}catch(e){}}else if(u.r==='admin'){try{if(typeof msAutoSignIn==='function'&&!msSigned())msAutoSignIn()}catch(e){}}}
   function signOut(){cur=null;sss('rytSess',null);try{render()}catch(e){}showLogin()}
   function restore(){try{const s=JSON.parse(ssg('rytSess')||'null');if(s){const u=find(s.n);if(u&&u.h===s.h){cur={n:u.n,r:u.r,k:JSON.stringify([u.p,u.a]),pers:!!u.pers};return true}}}catch(e){}return false}
   function apply(){style();if(!cur&&restore()){const ov=document.getElementById('authov');if(ov)ov.remove()}const d=document.documentElement;d.dataset.role=role();
@@ -1946,6 +1946,17 @@ async function frRelease(r,f,whys,next){
   toast(e.id+' demobilised to the yard · failure report '+frNo+' closed');return true;
 }
 /* Saving a failure report writes one line to the equipment history (the project history is built from it). Saving again updates that line. */
+async function frHistFix(){
+  let n=0;
+  for(const x of S.downtime.slice()){
+    if(!x.frNo||!x.end)continue;const e=eq(x.equip);if(!e)continue;
+    const pf='Failure report '+x.frNo+' saved',h=(e.history||[]);
+    if(!h.some(v=>(v.t||'').startsWith(pf)&&(v.d||'')!==x.end))continue;
+    const out=h.map(v=>(v.t||'').startsWith(pf)?{...v,d:x.end}:v).map((v,i)=>[v,i]).sort((a,b)=>(a[0].d||'').localeCompare(b[0].d||'')||a[1]-b[1]).map(v=>v[0]);
+    await put('equipment',e.id,{...rowData(e),history:out});n++;
+  }
+  return n;
+}
 async function frHistSave(r,whys,tech,parts,recs,nPics){
   const e=eq(r.equip);if(!e||!r.frNo)return;
   const bits=[];
@@ -4506,7 +4517,7 @@ async function submit(f){
     if(shut.start&&shut.start>today()){rel();frClose=false;return toast('The shutdown date cannot be in the future.')}
     if(shut.start&&r.end&&shut.start>r.end){rel();frClose=false;return toast('The shutdown date is after the restart date ('+fd(r.end)+').')}
     const ok=await put('downtime',r.id,{...rowData(r),...shut,failureReason:recsJoin(whys),whys,techAssigned:val(f,'tech'),recommendations:recs,recommendation:recsJoin(recs),photos});
-    if(ok&&closing){try{await frHistSave(S.downtime.find(q=>q.id===r.id)||r,whys,val(f,'tech'),r.failureParts||'',recs,photos.length)}catch(er){}const done=await frRelease(S.downtime.find(q=>q.id===r.id)||r,f,whys,closing);frClose=false;if(done){frBusy=false;go('fr',{id:r.id,from:view.from||''});return}}
+    if(ok&&closing){const done=await frRelease(S.downtime.find(q=>q.id===r.id)||r,f,whys,closing);frClose=false;if(done){try{await frHistSave(S.downtime.find(q=>q.id===r.id)||r,whys,val(f,'tech'),r.failureParts||'',recs,photos.length)}catch(er){}frBusy=false;go('fr',{id:r.id,from:view.from||''});return}try{await frHistSave(S.downtime.find(q=>q.id===r.id)||r,whys,val(f,'tech'),r.failureParts||'',recs,photos.length)}catch(er){}}
     if(ok){for(const p of (r.photos||[])){if(rm.has(p.key))IDB.del(p.key).catch(()=>{})}try{await frHistSave(S.downtime.find(q=>q.id===r.id)||r,whys,val(f,'tech'),r.failureParts||'',recs,photos.length)}catch(er){}frBusy=false;toast('Failure report saved · added to the equipment and project history');go('fr',{id:r.id,from:view.from||''})}else rel();
     return;
   }
@@ -5935,7 +5946,9 @@ async function msInit(){
 }
 function msBanner(){
   if(!AUTH.isAdmin())return '';
-  if(!MS.cid||!lsGet('rytMsRefresh')&&!MS.err)return '';
+  if(!msHosted())return '';
+  if(!MS.cid)return `<div class="notice">OneDrive sign-in is not set up on this device. <button class="btn sm" data-act="storage">Set up</button></div>`;
+  if(!lsGet('rytMsRefresh')&&!MS.err)return `<div class="notice">You are not signed in to Microsoft OneDrive. <button class="btn sm" data-act="mssignin">Sign in with Microsoft</button></div>`;
   if(!MS.ok)return `<div class="notice">${esc(MS.err||'Your Microsoft sign-in has expired.')} <button class="btn sm" data-act="mssignin">Sign in</button></div>`;
   if(MS.newer)return `<div class="notice">Newer data is in your OneDrive. <button class="btn sm" data-act="storage">Review</button></div>`;
   if(MS.err)return `<div class="notice">${esc(MS.err)} <button class="btn sm" data-act="storage">Details</button></div>`;

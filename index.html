@@ -477,7 +477,7 @@ const AUTH=(function(){
      Open job cards (add work completed only) is on unless the Admin turns it off. Other sections are off unless the Admin gives View.
      staffAcc = {personnel id:{tickets:'' to turn off, equip:'v', ...}} */
   const STAFF_SECS=[['equip','Equipment & Assets'],['sales','Sales & Rentals'],['mrs','Material Requisitions'],['due','Service schedule'],['certs','Equipment certificates'],['storage','OneDrive storage']];
-  const STAFF_OWN=new Set('pcertdel home pers perscerts perscert perslv myleave plnav pldayopen plmedview pcertadd pcertedit pcertpdf pdfview pdfdl print fsconnect fsreconnect jclreconnect mssignin mssignout msload fsload'.split(' '));
+  const STAFF_OWN=new Set('chgsend pcertdel home pers perscerts perscert perslv myleave plnav pldayopen plmedview pcertadd pcertedit pcertpdf pdfview pdfdl print fsconnect fsreconnect jclreconnect mssignin mssignout msload fsload'.split(' '));
   let staffAcc={};try{staffAcc=JSON.parse(lsg('rytStaff')||'{}')||{}}catch(e){}
   const nm=x=>String(x||'').trim().toLowerCase();
   const people=()=>{try{return Array.isArray(S.personnel)?S.personnel:[]}catch(e){return []}};
@@ -581,13 +581,14 @@ const AUTH=(function(){
     return r==='operator'&&OPER_ACTS.has(a)}
   function style(){if(document.getElementById('authcss'))return;const s=document.createElement('style');s.id='authcss';s.textContent='#authov{position:fixed;inset:0;z-index:99999;background:var(--bg,#EDEFF1);display:flex;align-items:center;justify-content:center;padding:16px}#authov .card,.authdlg{background:var(--surface,#fff);color:var(--ink,#11181F);border:1px solid var(--line,#D3D8DD);border-radius:12px;padding:22px;box-sizing:border-box}#authov .card{width:100%;max-width:360px}#authov h2{margin:0 0 4px;font-size:22px}#authov label,.authdlg label{display:block;font-size:13px;margin:12px 0 4px;color:var(--muted,#56616D)}#authov input,#authov select,.authdlg input,.authdlg select{width:100%;box-sizing:border-box;font-size:17px;padding:10px;border:1px solid var(--line,#D3D8DD);border-radius:8px;background:var(--surface,#fff);color:var(--ink,#11181F)}#authov button.go,.authdlg button.go{margin-top:16px;width:100%;font-size:16px;font-weight:700;padding:12px;border:0;border-radius:8px;background:var(--accent,#FFC72C);color:var(--on-accent,#11181F);cursor:pointer}.authdlg{max-width:520px;width:94%}.authdlg table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}.authdlg td,.authdlg th{padding:6px 4px;border-bottom:1px solid var(--line,#D3D8DD);text-align:left}.authdlg td button{font-size:13px;padding:4px 8px;margin-right:4px;cursor:pointer}.authdlg .row{display:flex;gap:8px}.authdlg .row>*{flex:1}#autherr,.authdlg .err{color:#b3261e;font-size:14px;min-height:18px;margin-top:8px}.authdlg .ok{color:#1b7a3a;font-size:14px;margin-top:8px}.authdlg h3{margin:18px 0 0;font-size:16px}.authbtn{white-space:nowrap}.authdlg input[type=checkbox]{width:auto;padding:0;margin:0 6px 0 0;font-size:inherit}.authdlg .secs label{display:inline-flex;align-items:center;margin:3px 14px 3px 0;font-size:13px;color:var(--ink,#11181F)}.authdlg .secs{border-bottom:1px solid var(--line,#D3D8DD);padding:2px 4px 8px}.authdlg .secs b{display:block;font-size:12px;font-weight:600;color:var(--muted,#56616D);margin:4px 0 4px}.authdlg .secgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px}.authdlg .secgrid label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--ink,#11181F)}.authdlg .secgrid select{width:auto;max-width:150px;font-size:13px;padding:3px}@media(max-width:560px){.authdlg .secgrid{grid-template-columns:1fr}}'; document.head.appendChild(s)}
   function showLogin(){style();let ov=document.getElementById('authov');if(ov)return;ov=document.createElement('div');ov.id='authov';
-    ov.innerHTML='<form class="card" autocomplete="off"><h2>Sign in</h2><div style="color:var(--muted,#56616D);font-size:14px">Laing Rental Equipment Tracker</div><label for="authu">User</label><select id="authu">'+all().map(u=>'<option>'+esc(u.n)+'</option>').join('')+'</select><label for="authp">PIN</label><input id="authp" type="password" inputmode="numeric" autocomplete="off"><div id="autherr" role="alert"></div><button class="go" type="submit">Sign in</button><div style="margin-top:10px;font-size:12px;color:var(--muted,#56616D);text-align:center">Version with OneDrive sign-in notice only on web address · 17 Dec 2026</div></form>';
+    ov.innerHTML='<form class="card" autocomplete="off"><h2>Sign in</h2><div style="color:var(--muted,#56616D);font-size:14px">Laing Rental Equipment Tracker</div><label for="authu">User</label><select id="authu">'+all().map(u=>'<option>'+esc(u.n)+'</option>').join('')+'</select><label for="authp">PIN</label><input id="authp" type="password" inputmode="numeric" autocomplete="off"><div id="autherr" role="alert"></div><button class="go" type="submit">Sign in</button><div id="authshare" style="margin-top:12px;font-size:13px;color:var(--muted,#56616D)"></div><div style="margin-top:10px;font-size:12px;color:var(--muted,#56616D);text-align:center">Version with personnel sign-in fix · 21 Dec 2026</div></form>';
+    {const sh=ov.querySelector('#authshare');try{if(lsg('rytMsShare')&&!lsg('rytMsRefresh')){sh.innerHTML='Rental personnel: your name appears after you connect to the shared OneDrive. <button type="button" class="go" id="authms" style="margin-top:8px">Connect to shared OneDrive</button>';sh.querySelector('#authms').onclick=()=>{try{sessionStorage.removeItem('rytMsAuto')}catch(e){}if(typeof msSignIn==='function')msSignIn(false)}}else if(!lsg('rytMsShare')){sh.textContent='Rental personnel: if your name is not in the list, open the setup link the Admin sent you.'}}catch(e){}}
     document.body.appendChild(ov);{const sel=ov.querySelector('#authu');let cnt=all().length;const refresh=()=>{const l=all();if(l.length===cnt)return;cnt=l.length;const v=sel.value;sel.innerHTML=l.map(u=>'<option>'+esc(u.n)+'</option>').join('');if(find(v))sel.value=find(v).n};sel.addEventListener('focus',refresh);const iv=setInterval(()=>{if(!document.body.contains(ov))return clearInterval(iv);refresh()},1500)}const last=ssg('rytLastUser')||lsg('rytLastUser');if(last&&find(last))ov.querySelector('#authu').value=find(last).n;
     ov.querySelector('form').addEventListener('submit',ev=>{ev.preventDefault();const err=ov.querySelector('#autherr'),p=ov.querySelector('#authp');
       if(Date.now()<lockUntil){err.textContent='Too many tries. Wait '+Math.ceil((lockUntil-Date.now())/1000)+' seconds.';return}
       const u=find(ov.querySelector('#authu').value);if(u&&u.h===hash(u.n,u.pers?p.value.trim().toLowerCase():p.value.trim())){fails=0;signIn(u)}else{fails++;if(fails>=5){lockUntil=Date.now()+30000;fails=0;err.textContent='Too many tries. Wait 30 seconds.'}else err.textContent='Wrong PIN.';p.value='';p.focus()}});
     setTimeout(()=>ov.querySelector('#authp').focus(),50)}
-  function signIn(u){cur={n:u.n,r:u.r,k:JSON.stringify([u.p,u.a]),pers:!!u.pers};sss('rytSess',JSON.stringify({n:u.n,h:u.h}));lss('rytLastUser',u.n);const ov=document.getElementById('authov');if(ov)ov.remove();if(typeof go==='function'){try{go('home')}catch(e){}}showAccess();if(u.r==='admin')setTimeout(()=>{try{rvOpen(true)}catch(e){}},400);if(u.r==='admin')setTimeout(()=>{try{frHistFix().then(n=>{if(n)render()})}catch(e){}},900);if(staff()){try{if(typeof msSigned==='function'&&msSigned())msSignOut()}catch(e){}}else if(u.r==='admin'){try{if(typeof msAutoSignIn==='function'&&!msSigned())msAutoSignIn()}catch(e){}}}
+  function signIn(u){cur={n:u.n,r:u.r,k:JSON.stringify([u.p,u.a]),pers:!!u.pers};sss('rytSess',JSON.stringify({n:u.n,h:u.h}));lss('rytLastUser',u.n);const ov=document.getElementById('authov');if(ov)ov.remove();if(typeof go==='function'){try{go('home')}catch(e){}}showAccess();if(u.r==='admin')setTimeout(()=>{try{rvOpen(true)}catch(e){}},400);if(u.r==='admin')setTimeout(()=>{try{frHistFix().then(n=>{if(n)render()})}catch(e){}},900);if(staff()){try{if(typeof msSigned==='function'&&msSigned()&&!localStorage.getItem('rytMsShare'))msSignOut()}catch(e){}}else if(u.r==='admin'){try{if(typeof msAutoSignIn==='function'&&!msSigned())msAutoSignIn();else if(typeof msAdminIngest==='function')setTimeout(()=>msAdminIngest().catch(()=>{}),1500)}catch(e){}}}
   function signOut(){cur=null;sss('rytSess',null);try{render()}catch(e){}showLogin()}
   function restore(){try{const s=JSON.parse(ssg('rytSess')||'null');if(s){const u=find(s.n);if(u&&u.h===s.h){cur={n:u.n,r:u.r,k:JSON.stringify([u.p,u.a]),pers:!!u.pers};return true}}}catch(e){}return false}
   function apply(){style();if(!cur&&restore()){const ov=document.getElementById('authov');if(ov)ov.remove()}const d=document.documentElement;d.dataset.role=role();
@@ -595,6 +596,7 @@ const AUTH=(function(){
     if(!document.getElementById('acctbtn')){const t=document.getElementById('thbtn');if(t){const b=document.createElement('button');b.className=t.className+' authbtn';b.id='acctbtn';b.type='button';b.title='Account and PIN';t.parentNode.insertBefore(b,t);const o=document.createElement('button');o.className=t.className+' authbtn';o.id='outbtn';o.type='button';o.textContent='Sign out';t.parentNode.insertBefore(o,t)}}
     const ab=document.getElementById('acctbtn');if(ab)ab.textContent=cur.n+' · '+roleLabel();
     {let rb=document.getElementById('rvbtn');const n=cur.r==='admin'&&typeof rvCount==='function'?rvCount():0;if(n&&!rb&&ab){rb=document.createElement('button');rb.className=ab.className;rb.id='rvbtn';rb.type='button';ab.parentNode.style.flexWrap='wrap';ab.parentNode.insertBefore(rb,ab)}if(rb){if(n)rb.textContent='Review changes ('+n+')';else rb.remove()}}
+    {let cb=document.getElementById('chgbtn');if(cur.r==='admin'&&!cb&&ab){cb=document.createElement('button');cb.className=ab.className;cb.id='chgbtn';cb.type='button';cb.textContent='Load personnel changes';ab.parentNode.style.flexWrap='wrap';ab.parentNode.insertBefore(cb,ab)}else if(cur.r!=='admin'&&cb)cb.remove()}
     document.querySelectorAll('[data-act]').forEach(el=>{if(!allowAct(el.dataset.act,el)){el.style.display='none'}});
     if(erole(curSec())==='viewer'){document.querySelectorAll('#frm input,#frm select,#frm textarea').forEach(el=>{el.disabled=true});document.querySelectorAll('#frm button[type=submit],#frm button:not([type]),#frm input[type=file]').forEach(el=>{el.style.display='none'});
       if(!document.getElementById('vbanner')){const m=document.getElementById('app');if(m&&document.getElementById('frm')){const x=document.createElement('div');x.id='vbanner';x.className='notice';x.textContent='View only. Your login cannot change records.';m.insertBefore(x,m.firstChild)}}}}
@@ -618,7 +620,7 @@ const AUTH=(function(){
     const ua=q('#uadd');if(ua)ua.onclick=()=>{const n=q('#un').value.trim(),p=q('#up').value.trim();if(!n)return msg('Enter a name.');if(find(n))return msg('That name is already used.');if(!/^\d{4,12}$/.test(p))return msg('PIN must be 4 to 12 digits.');const r=q('#ur').value,pp={};d.querySelectorAll('.newsel').forEach(x=>{if(x.value)pp[x.dataset.sec]=x.value});if(r!=='admin'&&!Object.keys(pp).length)return msg('Give at least one section.');const nu={n,r,h:hash(n,p)};if(r!=='admin')nu.p=pp;users.push(nu);save();list();q('#un').value=q('#up').value='';d.querySelectorAll('.newsel').forEach(x=>x.value='e');msg('Added '+n+'.',true)};
     const ur=q('#ur');if(ur){const sync=()=>{q('#usec').style.display=ur.value==='admin'?'none':'block'};ur.addEventListener('change',sync);sync()}}
   load();restore();
-  document.addEventListener('click',e=>{if(e.target.closest('#acctbtn'))account();else if(e.target.closest('#outbtn'))signOut();else if(e.target.closest('#rvbtn'))rvOpen(false)});
+  document.addEventListener('click',e=>{if(e.target.closest('#acctbtn'))account();else if(e.target.closest('#outbtn'))signOut();else if(e.target.closest('#rvbtn'))rvOpen(false);else if(e.target.closest('#chgbtn')&&typeof chgPick==='function')chgPick()});
   /* Viewers cannot attach files. */
   document.addEventListener('change',e=>{if(cur&&erole(curSec())==='viewer'&&e.target&&e.target.type==='file'){e.stopImmediatePropagation();e.target.value=''}},true);
   document.addEventListener('DOMContentLoaded',()=>{if(!cur)showLogin()});
@@ -1702,11 +1704,18 @@ function statusSummary(){
 const NAV_OF={list:'filter',open:'filter',add:'filter',edit:'filter',added:'filter',status:'filter',demob:'filter',skids:'filter',skidform:'filter',install:'filter',down:'filter',restart:'filter',fr:'filter',fredit:'filter',histedit:'filter',histall:'filter',sell:'filter',tickets:'tickets',ticket:'tickets',ticketnew:'tickets',sales:'sales',mr:'mrs',pers:'pers',persform:'pers',perscert:'pers',perscerts:'pers',persmax:'pers',persall:'pers',pcertedit:'pers',persleave:'myleave',due:'due',certsdue:'certs',cert:'certs',fo:'certs',foform:'certs',laing:'certs',storage:'storage'};
 function topNav(n){let cur=NAV_OF[n||view.n]||'';const mp=myPerson();if(cur==='myleave'&&!mp)cur='pers';return topNavBase().replace(/<button class="link"( data-tip="[^"]*" aria-label="[^"]*" data-act="(\w+)")/g,(m,rest,a)=>'<button class="link'+(a===cur?' on':'')+'"'+(a===cur?' aria-current="page"':'')+rest).replace(/<\/nav>\s*$/,mp?'<button class="link'+(cur==='myleave'?' on':'')+'"'+(cur==='myleave'?' aria-current="page"':'')+' data-tip="My leave calendar" aria-label="My leave calendar" data-act="myleave"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>My leave calendar</span></button></nav>':'</nav>')}
 function topNavBase(){return `<nav class="topnav" aria-label="Sections"><button class="link" data-tip="Equipment &amp; Assets" aria-label="Equipment &amp; Assets" data-act="filter" data-id=""><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="11" rx="2"/><path d="M13 8.5 10 12h4l-3 3.5M6 17v3M18 17v3M5 6V4M9 6V4"/></svg><span>Equipment &amp; Assets</span></button><button class="link" data-tip="Maintenance log" aria-label="Maintenance log" data-act="tickets"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><span>Maintenance log</span></button><button class="link" data-tip="Sales &amp; Rentals" aria-label="Sales &amp; Rentals" data-act="sales"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11l2-8H6"/></svg><span>Sales &amp; Rentals</span></button><button class="link" data-tip="Material Requisitions" aria-label="Material Requisitions" data-act="mrs"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l1 2h3v16H5V5h3z"/><path d="M9 11h6M9 15h6"/></svg><span>Material Requisitions</span></button><button class="link" data-tip="Rental Personnel" aria-label="Rental Personnel" data-act="pers"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.2c2.6.2 4.5 2.4 4.5 5.8"/></svg><span>Rental Personnel</span></button><span class="tsep" aria-hidden="true"></span><button class="link" data-tip="Service schedule" aria-label="Service schedule" data-act="due"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Service schedule</span></button><button class="link" data-tip="Certificates" aria-label="Certificates" data-act="certs"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="M8.5 14 7 22l5-3 5 3-1.5-8"/></svg><span>Certificates</span></button><button class="link" data-tip="OneDrive storage" aria-label="OneDrive storage" data-act="storage"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-8 5.5 5.5 0 0 1 10.6 1.5A3.5 3.5 0 0 1 17 18z"/></svg><span>OneDrive storage</span></button></nav>`}
+function staffMsNotice(){
+  if(!lsGet('rytMsShare')||!MS.cid||!msHosted())return '';
+  if(!lsGet('rytMsRefresh'))return `<div class="notice">Connect to the shared OneDrive so your changes reach the Admin. <button class="btn sm" data-act="mssignin">Sign in with Microsoft</button></div>`;
+  if(!MS.ok)return `<div class="notice">${esc(MS.err||'Your Microsoft sign-in has expired.')} <button class="btn sm" data-act="mssignin">Sign in</button></div>`;
+  if(MS.err)return `<div class="notice">${esc(MS.err)}</div>`;
+  return `<div class="hint">Connected to the shared OneDrive${MS.acct?' ('+esc(MS.acct)+')':''}. Your changes are sent automatically.</div>`;
+}
 function staffHome(){
   const t=(act,title,sub)=>`<button class="btn" type="button" data-act="${act}" data-id="" style="display:block;text-align:left;padding:16px;height:auto"><b style="display:block;font-size:18px">${title}</b><small style="display:block;font-weight:400;margin-top:4px">${sub}</small></button>`;
   const open=S.tickets.filter(x=>x.status!=='Closed').length,EX={equip:'filter',sales:'sales',mrs:'mrs',due:'due',certs:'certs',storage:'storage'};
-  return `${fsBanner()}${msBanner()}<h2>Welcome, ${esc(AUTH.user())}</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:12px">
-  ${t('perscerts','My certificates','View and edit')}${t('perscert','Add certificate','Upload a new one')}${t('myleave','My leave','Log leave')}${AUTH.grant('tickets')?t('tickets','Open job cards',open+' open · add work and files'):''}${AUTH.staffSecs.filter(x=>AUTH.grant(x[0])).map(x=>t(EX[x[0]],esc(x[1]),'View + download')).join('')}</div>`;
+  return `${fsBanner()}${msBanner()}${staffMsNotice()}<h2>Welcome, ${esc(AUTH.user())}</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:12px">
+  ${t('perscerts','My certificates','View and edit')}${t('perscert','Add certificate','Upload a new one')}${t('myleave','My leave','Log leave')}${t('chgsend','Send my changes','Save a file and send it to the Admin')}${AUTH.grant('tickets')?t('tickets','Open job cards',open+' open · add work and files'):''}${AUTH.staffSecs.filter(x=>AUTH.grant(x[0])).map(x=>t(EX[x[0]],esc(x[1]),'View + download')).join('')}</div>`;
 }
 function staffTickets(){
   const open=S.tickets.filter(t=>t.status!=='Closed').sort((a,b)=>(a.opened||'').localeCompare(b.opened||''));
@@ -1760,10 +1769,83 @@ async function staffSaveWork(){
 }
 /* ---------- Admin review of changes made by rental personnel ---------- */
 function stkLabels(root){(root||document).querySelectorAll('table.stk').forEach(t=>{const h=[...t.querySelectorAll('thead th')].map(x=>x.textContent.trim());t.querySelectorAll('tbody tr').forEach(r=>[...r.children].forEach((c,i)=>{c.dataset.l=h[i]||''}))})}
+/* ---- Sending personnel changes to the Admin as a file (no shared online storage) ---- */
+const rvSeenKey=e=>e.id+'|'+e.at;
+function rvSeenGet(k){try{return new Set(JSON.parse(localStorage.getItem(k||'rytRvSeen')||'[]'))}catch(e){return new Set()}}
+function rvSeenAdd(L,k){try{k=k||'rytRvSeen';const s=rvSeenGet(k);L.forEach(e=>s.add(rvSeenKey(e)));localStorage.setItem(k,JSON.stringify([...s].slice(-3000)))}catch(e){}}
+const blobURL=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+async function chgBuild(){
+  const p=myPerson();if(!p)return null;
+  const me=String(p.name||AUTH.user()||''),rec=(S.personnel||[]).find(x=>x.id===p.id)||p;
+  const mine=e=>e&&e.by===me,keys=new Set(),tix=[];
+  const certs=(rec.certs||[]),leave=(rec.leave||[]);
+  (rec.rv||[]).filter(mine).forEach(e=>{
+    if(e.k==='cert'){const c=certs.find(x=>x.id===e.ref);if(c&&c.file)keys.add('pcert/'+rec.id+'/'+c.id)}
+    if(e.k==='leave'){const x=leave.find(y=>y.d===e.ref);if(x)[x.med,x.fit].forEach(m=>{if(m&&m.key)keys.add(m.key)})}});
+  (S.tickets||[]).forEach(t=>{const L=(t.rv||[]).filter(mine);if(!L.length)return;
+    L.filter(e=>e.k==='file'&&e.a==='add').forEach(e=>keys.add(e.ref));
+    tix.push({id:t.id,equip:t.equip,workLog:t.workLog||'',files:t.files||{},checks:t.checks||{},rv:L})});
+  const files={};for(const k of keys){try{const b=await IDB.get(k);if(b)files[k]=await blobURL(b)}catch(e){}}
+  const n=(rec.rv||[]).filter(mine).length+tix.reduce((a,t)=>a+t.rv.length,0);
+  return {n,me,pkg:{kind:'rytChanges',v:1,who:me,at:new Date().toISOString(),person:{id:rec.id,name:rec.name,certs,leave,rv:(rec.rv||[]).filter(mine)},tickets:tix,files}};
+}
+async function staffExport(){
+  const r=await chgBuild();if(!r)return toast('Your personnel record was not found.');
+  if(!r.n)return toast('You have no changes to send yet.');
+  const nm='Changes-'+r.me.replace(/[^A-Za-z0-9 _-]/g,'').trim().replace(/\s+/g,'-')+'-'+new Date().toISOString().slice(0,10)+'.json';
+  await dl(nm,JSON.stringify(r.pkg),'application/json');
+  toast(r.n+' change'+(r.n===1?'':'s')+' saved to '+nm+'. Send this file to the Admin.');
+}
+function chgPick(){
+  let i=document.getElementById('chgfile');
+  if(!i){i=document.createElement('input');i.type='file';i.id='chgfile';i.accept='.json,application/json';i.multiple=true;i.hidden=true;document.body.appendChild(i);
+    i.addEventListener('change',async()=>{const fs=[...i.files];i.value='';let tot=0,bad=0;for(const f of fs){try{tot+=await chgApply(JSON.parse(await f.text()))}catch(e){bad++}}
+      toast(bad?(tot+' new change(s) loaded. '+bad+' file(s) could not be read.'):(tot?tot+' new change'+(tot===1?'':'s')+' loaded. Review them now.':'Nothing new in that file.'));if(tot){render();rvOpen(false)}})}
+  i.click();
+}
+async function chgApply(pkg){
+  if(!AUTH.isAdmin())throw new Error('admin only');
+  return chgMerge(pkg,{save:(col,id,d)=>put(col,id,d),skip:rvSeenGet(),files:true,mark:true});
+}
+async function chgMerge(pkg,o){
+  if(!pkg||pkg.kind!=='rytChanges'||!pkg.person)throw new Error('not a changes file');
+  const seen=o.skip,keys=new Set(),done=[];let count=0;
+  const fresh=e=>e&&e.id&&e.at&&!seen.has(rvSeenKey(e));
+  const P=pkg.person,old=(S.personnel||[]).find(x=>x.id===P.id)||(S.personnel||[]).find(x=>String(x.name||'').trim().toLowerCase()===String(P.name||'').trim().toLowerCase());
+  const mergeRv=(d,e)=>{const i=(d.rv||[]).findIndex(x=>x.k===e.k&&x.ref===e.ref);d.rv=(d.rv||[]).slice();if(i>=0)d.rv[i]=e;else d.rv.push(e)};
+  const clr=x=>{const y={...x};delete y.hid;return y};
+  if(old){const d=rowData(old);d.certs=(d.certs||[]).slice();d.leave=(d.leave||[]).slice();let ch=false;
+    for(const e of (P.rv||[]).filter(fresh)){
+      if(e.k==='cert'){const inc=(P.certs||[]).find(x=>x.id===e.ref),at=d.certs.findIndex(x=>x.id===e.ref);
+        if(e.a==='del'){if(at>=0)d.certs[at]={...d.certs[at],hid:1};else if(inc)d.certs.push({...inc,hid:1})}
+        else if(inc){const v=clr(inc);if(at>=0)d.certs[at]=v;else d.certs.push(v);if(inc.file)keys.add('pcert/'+old.id+'/'+inc.id)}}
+      else if(e.k==='leave'){const inc=(P.leave||[]).find(x=>x.d===e.ref),at=d.leave.findIndex(x=>x.d===e.ref);
+        if(e.a==='del'){if(at>=0)d.leave[at]={...d.leave[at],hid:1};else if(inc)d.leave.push({...inc,hid:1})}
+        else if(inc){const v=clr(inc);if(at>=0)d.leave[at]=v;else d.leave.push(v);[inc.med,inc.fit].forEach(m=>{if(m&&m.key)keys.add(m.key)})}}
+      else continue;
+      mergeRv(d,e);done.push(e);count++;ch=true}
+    d.leave.sort((x,y)=>String(x.d).localeCompare(String(y.d)));
+    if(ch&&!(await o.save('personnel',old.id,d)))throw new Error('save failed')}
+  for(const T of (pkg.tickets||[])){const t=(S.tickets||[]).find(x=>x.id===T.id);if(!t)continue;
+    const d=rowData(t);d.files={...(d.files||{})};d.rv=(d.rv||[]).slice();let ch=false;
+    for(const e of (T.rv||[]).filter(fresh)){
+      if(e.k==='work'){if(e.a==='add'){const ls=String(d.workLog||'').split('\n');if(!ls.some(l=>l.trim()===e.ref))d.workLog=(d.workLog?d.workLog+'\n':'')+e.ref}}
+      else if(e.k==='file'){const sl=e.slot,cur=(d.files[sl]||[]).slice();
+        if(e.a==='del'){d.files[sl]=cur.map(x=>x.key===e.ref?{...x,hid:1}:x)}
+        else{const inc=((T.files||{})[sl]||[]).find(x=>x.key===e.ref);if(inc&&!cur.some(x=>x.key===e.ref)){cur.push(clr(inc));d.files[sl]=cur}keys.add(e.ref)}}
+      else if(e.k==='checks'){d.checks={...(T.checks||{})}}
+      else continue;
+      mergeRv(d,e);done.push(e);count++;ch=true}
+    if(ch&&!(await o.save('tickets',t.id,d)))throw new Error('save failed')}
+  if(o.files)for(const k of keys){const u=(pkg.files||{})[k];if(u){try{const b=await (await fetch(u)).blob();await IDB.put(k,b)}catch(e){}}}
+  if(o.mark)rvSeenAdd(done);
+  return count;
+}
 function rvPending(){const L=[];(S.personnel||[]).forEach(p=>(p.rv||[]).forEach(e=>L.push({col:'personnel',rec:p,e})));(S.tickets||[]).forEach(t=>(t.rv||[]).forEach(e=>L.push({col:'tickets',rec:t,e})));return L.sort((a,b)=>String(a.e.at||'').localeCompare(String(b.e.at||'')))}
 const rvCount=()=>{try{return rvPending().length}catch(e){return 0}};
 async function rvResolve(col,rid,eid,ok){
   const rec=S[col].find(x=>x.id===rid);if(!rec)return false;const e=(rec.rv||[]).find(x=>x.id===eid);if(!e)return false;
+  rvSeenAdd([e]);rvSeenAdd([e],'rytRvDone');
   const d=rowData(rec),keys=[];d.rv=(rec.rv||[]).filter(x=>x.id!==eid);
   const drop=e.a==='add'?!ok:e.a==='del'?ok:false,undo=e.a==='edit'&&!ok,unhide=e.a==='del'&&!ok;
   const clr=x=>{const y={...x};delete y.hid;return y};
@@ -4233,6 +4315,8 @@ document.addEventListener('click',async ev=>{
   else if(a==='persadd'){go('persform')}
   else if(a==='perslv'){go('persleave',{id:AUTH.isAdmin()?(id||view.id):undefined,ym:view.ym})}
   else if(a==='myleave'){go('persleave',{})}
+  else if(a==='chgsend'){staffExport()}
+  else if(a==='msshare'){const v=($('#msshare')||{}).value||'';lsSet('rytMsShareAdmin',v.trim());render()}
   else if(a==='plnav'){go('persleave',{id:view.id,ym:b.dataset.ym})}
   else if(a==='pldayopen'){openLeaveDlg(id,b.dataset.d)}
   else if(a==='plmedview'){await viewMedDoc(b.dataset.key,b.dataset.name,b.dataset.type)}
@@ -5280,7 +5364,7 @@ async function fsReadData(){const fh=await FS.dir.getFileHandle(FS_FILE);return 
 async function fsPayload(){
   let keys=[];try{keys=await IDB.keys()}catch(e){}
   const files={};keys.forEach(k=>files[k]=fsFileName(k));
-  return {app:'rental-yard-tracker',version:2,savedAt:new Date().toISOString(),equipment:S.equipment,skids:S.skids,tickets:S.tickets,downtime:S.downtime,mrs:S.mrs,personnel:S.personnel,focerts:S.focerts,certificates:S.certificates,projects:S.projects,files};
+  return {app:'rental-yard-tracker',version:2,savedAt:new Date().toISOString(),equipment:S.equipment,skids:S.skids,tickets:S.tickets,downtime:S.downtime,mrs:S.mrs,personnel:S.personnel,focerts:S.focerts,certificates:S.certificates,projects:S.projects,rvDone:[...rvSeenGet('rytRvDone')],files};
 }
 /* Removes PDFs from the OneDrive "files" folder that no record points to and that this browser no longer holds. Anything still in use is never touched. */
 async function cleanOrphans(){
@@ -5835,16 +5919,17 @@ function xlPanel(){
 /* Paste your Microsoft Application (client) ID between the quotes so every phone links to the OneDrive Main folder automatically */
 const MS_DEFAULT_CID='';
 const MS={cid:lsGet('rytMsClient')||MS_DEFAULT_CID,tok:null,exp:0,acct:lsGet('rytMsAcct'),ok:false,busy:false,again:false,err:'',last:lsGet('rytMsSaved'),newer:'',remote:null,timer:null,xl:0,chk:0};
-const MS_DIR='Laing Rental Tracker',MS_SCOPE='Files.ReadWrite User.Read offline_access',MS_AUTH='https://login.microsoftonline.com/common/oauth2/v2.0/';
+const MS_DIR='Laing Rental Tracker',MS_SCOPE='Files.ReadWrite.All User.Read offline_access',MS_AUTH='https://login.microsoftonline.com/common/oauth2/v2.0/';
 const msRedirect=()=>location.origin+location.pathname;
 const msHosted=()=>location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1';
 const msSigned=()=>!!(MS.cid&&lsGet('rytMsRefresh'));
 const msB64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const msHasLocal=()=>COLS.some(c=>(S[c]||[]).length);
 function msAutoSignIn(){
-  if(!MS.cid||!msHosted()||!AUTH.isAdmin())return false;
+  const staffDev=!!lsGet('rytMsShare');
+  if(!MS.cid||!msHosted()||!(staffDev||AUTH.isAdmin()))return false;
   try{if(sessionStorage.getItem('rytMsAuto'))return false;sessionStorage.setItem('rytMsAuto','1')}catch(e){return false}
-  msSignIn(true);return true;
+  msSignIn(staffDev?false:true);return true;
 }
 async function msSignIn(silent){
   if(!MS.cid)return toast('Enter your Application (client) ID first.');
@@ -5868,7 +5953,51 @@ async function msToken(){
   catch(e){if(e.grant){MS.ok=false;MS.tok=null;lsSet('rytMsRefresh','');throw new Error('Your Microsoft sign-in has expired. Sign in again; your changes are safe in this browser.')}throw new Error('Could not reach Microsoft. Changes are kept in this browser and will upload when you are online.')}
   return MS.tok;
 }
-const msUrl=(path,suffix)=>'https://graph.microsoft.com/v1.0/me/drive/root:/'+[MS_DIR,...path].map(encodeURIComponent).join('/')+(suffix||'');
+const msUrl=(path,suffix)=>MS.base?MS.base+':/'+path.map(encodeURIComponent).join('/')+(suffix||''):'https://graph.microsoft.com/v1.0/me/drive/root:/'+[MS_DIR,...path].map(encodeURIComponent).join('/')+(suffix||'');
+/* Personnel devices work inside the folder the Admin shared (never their own OneDrive): they read the Admin's data file and write only their own small changes file. */
+const msStaff=()=>!!lsGet('rytMsShare');
+async function msStaffBase(){
+  if(MS.base)return MS.base;
+  const link=lsGet('rytMsShare');if(!link)throw new Error('No shared folder link on this device.');
+  const id='u!'+btoa(unescape(encodeURIComponent(link))).replace(/=+$/,'').replace(/\+/g,'-').replace(/\//g,'_');
+  const r=await msFetch('https://graph.microsoft.com/v1.0/shares/'+id+'/driveItem?$select=id,parentReference',{headers:{Prefer:'redeemSharingLink'}});
+  if(!r.ok)throw new Error('Could not open the shared OneDrive folder ('+r.status+'). Ask the Admin to check that your email was added.');
+  const j=await r.json(),dr=j.parentReference&&j.parentReference.driveId;if(!dr||!j.id)throw new Error('The shared link is not a folder.');
+  MS.base='https://graph.microsoft.com/v1.0/drives/'+dr+'/items/'+j.id;return MS.base;
+}
+const msSlug=n=>String(n||'staff').replace(/[^A-Za-z0-9_-]+/g,'-').replace(/^-+|-+$/g,'')||'staff';
+async function msStaffPush(){
+  if(MS.busy){MS.again=true;return false}
+  MS.busy=true;MS.err='';let good=false;
+  try{await msStaffBase();const r=await chgBuild();if(r&&r.n){await msPut(['changes',msSlug(r.me)+'.json'],JSON.stringify(r.pkg),'application/json');MS.last2=new Date().toISOString()}good=true}
+  catch(e){MS.err=e.message||'Could not send your changes.'}
+  MS.busy=false;if(MS.again){MS.again=false;msSchedule()}return good;
+}
+async function msStaffPull(){
+  await msStaffBase();
+  const d=await msGetJson([FS_FILE]);if(!d||d.app!=='rental-yard-tracker')return false;
+  if(MS.last&&d.savedAt&&d.savedAt<=MS.last)return false;
+  const pend=await chgBuild();
+  COLS.forEach(c=>S[c]=d[c]||[]);migrateMr(true);migrateStatus();
+  if(pend&&pend.n){try{await chgMerge(pend.pkg,{save:(col,id,x)=>{S[col]=S[col].map(r=>r.id===id?{...x,id}:r);return true},skip:new Set(d.rvDone||[]),files:false,mark:false})}catch(e){}}
+  persistLocal();
+  for(const [k,n] of Object.entries(d.files||{})){try{if(await IDB.get(k))continue;const r=await msFetch(msUrl(['files',n],':/content'));if(!r.ok)continue;await IDB.put(k,new Blob([await r.arrayBuffer()],{type:'application/pdf'}))}catch(e){}}
+  MS.last=d.savedAt||'';lsSet('rytMsSaved',MS.last);return true;
+}
+async function msStaffSync(){const up=await msStaffPull();await msStaffPush();return up}
+/* Admin side: pick up the small changes files that personnel leave in the shared folder. */
+async function msAdminIngest(){
+  if(!AUTH.isAdmin()||!MS.ok||msStaff())return 0;
+  let tags={};try{tags=JSON.parse(lsGet('rytMsChgTags')||'{}')}catch(e){}
+  const r=await msFetch(msUrl(['changes'],':/children?$select=name,eTag&$top=200'));if(r.status===404)return 0;if(!r.ok)throw new Error('list');
+  let total=0;
+  for(const f of (await r.json()).value||[]){if(!/\.json$/i.test(f.name||'')||tags[f.name]===f.eTag)continue;
+    try{const pkg=await msGetJson(['changes',f.name]);if(pkg)total+=await chgApply(pkg);tags[f.name]=f.eTag}catch(e){}}
+  lsSet('rytMsChgTags',JSON.stringify(tags));
+  if(total){toast(total+' new change'+(total===1?'':'s')+' from rental personnel. Review them now.');render();rvOpen(false)}
+  return total;
+}
+setInterval(()=>{try{if(AUTH.isAdmin()&&MS.ok&&msSigned()&&!MS.busy)msAdminIngest().catch(()=>{})}catch(e){}},60000);
 async function msFetch(url,opt={}){const t=await msToken();return fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+t}})}
 async function msPut(path,body,type){
   const size=body.size!=null?body.size:new Blob([body]).size;
@@ -5881,12 +6010,14 @@ async function msPut(path,body,type){
 async function msGetJson(path){const r=await msFetch(msUrl(path,':/content'));if(r.status===404)return null;if(!r.ok)throw new Error('OneDrive read failed ('+r.status+')');return r.json()}
 async function msWho(){try{const r=await msFetch('https://graph.microsoft.com/v1.0/me?$select=displayName,userPrincipalName');if(r.ok){const j=await r.json();MS.acct=j.userPrincipalName||j.displayName||'';lsSet('rytMsAcct',MS.acct)}}catch(e){}}
 async function msCheck(){
+  if(msStaff()){await msStaffSync();MS.chk=Date.now();return}
   const d=await msGetJson([FS_FILE]);
   MS.remote=d&&d.app==='rental-yard-tracker'?d:null;
   MS.newer=MS.remote&&MS.remote.savedAt&&(!MS.last||MS.remote.savedAt>MS.last)?MS.remote.savedAt:'';
   MS.chk=Date.now();
 }
 async function msSaveNow(){
+  if(msStaff())return msStaffPush();
   if(!AUTH.can('write')&&!LV_SYNC)return false;
   if(!MS.ok||MS.newer)return false;
   if(MS.busy){MS.again=true;return false}
@@ -5926,6 +6057,7 @@ function msSignOut(){clearTimeout(MS.timer);MS.ok=false;MS.tok=null;MS.acct='';M
 async function msInit(){
   const q=new URLSearchParams(location.search);
   const qc=q.get('cid');if(qc&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(qc)){lsSet('rytMsClient',qc);MS.cid=qc;if(!q.get('code')&&!q.get('error'))history.replaceState(null,'',location.pathname)}
+  const qs=q.get('share');if(qs){lsSet('rytMsShare',qs);if(!q.get('code')&&!q.get('error'))history.replaceState(null,'',location.pathname)}
   if(q.get('code')||q.get('error')){
     let sv=null;try{sv=JSON.parse(lsGet('rytMsPkce'))}catch(e){}
     let silent=false;try{silent=!!sessionStorage.getItem('rytMsSilent');sessionStorage.removeItem('rytMsSilent')}catch(e){}
@@ -5934,19 +6066,19 @@ async function msInit(){
       if(silent&&/login_required|interaction_required|consent_required|account_selection_required/.test(q.get('error'))){MS.err='';render();return}
       MS.err=q.get('error_description')||q.get('error');go('storage');return}
     if(!sv||sv.st!==q.get('state')){MS.err='The sign-in could not be verified. Please try again.';go('storage');return}
-    try{await msTokenReq({grant_type:'authorization_code',code:q.get('code'),code_verifier:sv.v});MS.ok=true;await msWho();await msCheck();if(!MS.remote)await msSaveNow();else if(MS.newer&&!msHasLocal())await msLoad()}
+    try{await msTokenReq({grant_type:'authorization_code',code:q.get('code'),code_verifier:sv.v});MS.ok=true;await msWho();if(msStaff()){await msStaffSync()}else{await msCheck();if(!MS.remote)await msSaveNow();else if(MS.newer&&!msHasLocal())await msLoad()}}
     catch(e){MS.err=e.message}
-    go(silent?'home':'storage');return;
+    go(silent||msStaff()?'home':'storage');return;
   }
   if(msSigned()){
     MS.ok=true;
-    try{await msToken();await msWho();await msCheck();if(!MS.newer)await msSaveNow();else if(!msHasLocal())await msLoad()}catch(e){MS.err=e.message;if(!MS.ok&&MS.cid&&msAutoSignIn())return}
+    try{await msToken();await msWho();if(msStaff()){await msStaffSync()}else{await msCheck();if(!MS.newer)await msSaveNow();else if(!msHasLocal())await msLoad();msAdminIngest().catch(()=>{})}}catch(e){MS.err=e.message;if(!MS.ok&&MS.cid&&msAutoSignIn())return}
   } else if(MS.cid&&msAutoSignIn())return;
   render();
 }
 function msBanner(){
   if(!AUTH.isAdmin())return '';
-  if(!msHosted())return '';
+  if(!msHosted())return `<div class="hint">Live updates from rental personnel only arrive when this app is opened from its web address (https). From this file on your computer, press <b>Load personnel changes</b> (top bar) and pick the change files they send you.</div>`;
   if(!MS.cid)return `<div class="notice">OneDrive sign-in is not set up on this device. <button class="btn sm" data-act="storage">Set up</button></div>`;
   if(!lsGet('rytMsRefresh')&&!MS.err)return `<div class="notice">You are not signed in to Microsoft OneDrive. <button class="btn sm" data-act="mssignin">Sign in with Microsoft</button></div>`;
   if(!MS.ok)return `<div class="notice">${esc(MS.err||'Your Microsoft sign-in has expired.')} <button class="btn sm" data-act="mssignin">Sign in</button></div>`;
@@ -5967,13 +6099,17 @@ function msPanel(){
     :`<label class="hint" for="msclient">Application (client) ID from your Microsoft app registration</label>
       <input id="msclient" type="text" value="${esc(MS.cid)}" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;max-width:420px">
       <div class="actions"><button class="btn pri" data-act="msconnect">Sign in with Microsoft</button></div>`}
+    ${on?`<div style="border-top:1px solid var(--line);padding-top:10px"><b>Share with rental personnel</b>
+      <div class="hint">In OneDrive, share the folder <span class="code">${esc(MS_DIR)}</span> with their emails (Can edit), copy the link and paste it here. Then send them the setup link below. They sign in once with their own Microsoft account.</div>
+      <input id="msshare" type="text" value="${esc(lsGet('rytMsShareAdmin')||'')}" placeholder="Paste the OneDrive folder link" autocomplete="off" style="width:100%;max-width:560px"> <button class="btn sm" data-act="msshare">Save</button>
+      ${lsGet('rytMsShareAdmin')?`<div class="hint" style="margin-top:6px">Setup link for personnel (open it once on each phone or laptop):</div><textarea readonly rows="3" style="width:100%;max-width:560px" onclick="this.select()">${esc(msRedirect()+'?cid='+encodeURIComponent(MS.cid)+'&share='+encodeURIComponent(lsGet('rytMsShareAdmin')))}</textarea>`:''}</div>`:''}
     <div class="hint">Page address to register as the redirect: <span class="code">${esc(msRedirect())}</span></div>
   </div>
   <div class="panel" style="padding:16px"><b>One-time setup (about 10 minutes)</b><ol style="margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:8px">
     <li>Put this HTML file on a secure web address you control, such as GitHub Pages, Netlify, Cloudflare Pages or Azure Static Web Apps. Only the page itself is hosted there. Your data is saved to your own OneDrive, not to the host. Do not use a copy that has data saved inside it.</li>
     <li>Go to <span class="code">entra.microsoft.com</span> → Applications → App registrations → New registration. Name it anything. For account types choose <b>Accounts in any organizational directory and personal Microsoft accounts</b>.</li>
     <li>Under Redirect URI choose <b>Single-page application (SPA)</b> and paste the page address shown above, exactly. Open the page the same way each time.</li>
-    <li>After creating it, open <b>API permissions</b> → Add a permission → Microsoft Graph → Delegated → add <b>Files.ReadWrite</b> (User.Read is already there).</li>
+    <li>After creating it, open <b>API permissions</b> → Add a permission → Microsoft Graph → Delegated → add <b>Files.ReadWrite.All</b> (User.Read is already there).</li>
     <li>Copy the <b>Application (client) ID</b> from the Overview page, paste it above and press Sign in. Do the same on each phone or computer.</li>
   </ol></div>
   <p class="hint">Microsoft keeps single-page apps signed in for about 24 hours, so expect to tap Sign in about once a day. Until then, changes are kept in the browser and upload when you sign in again. The OneDrive data file uses the same format as the folder option above, so both can be used together.</p>`;
